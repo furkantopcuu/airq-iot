@@ -3,7 +3,7 @@
 # CI runs WITHOUT it on purpose, so that compatibility with newer releases keeps being checked.
 amqtt==0.12.2
 fastapi==0.165.0
-httpx==0.28.1
+httpx==0.29.0
 ipykernel==7.4.0
 jinja2==3.1.6
 lightgbm==4.7.0
@@ -16,19 +16,19 @@ numpy==2.4.6
 optuna==5.1.0
 paho-mqtt==2.2.0
 pandas==3.1.1
-plotly==7.1.0
+plotly==7.2.0
 psutil==7.2.2
 pyarrow==26.0.1
-pydantic==2.14.3
-pydantic-core==2.50.4
+pydantic==2.14.4
+pydantic-core==2.50.5
 pydantic-settings==2.16.3
 pytest==9.2.0
-pyyaml==6.0.3
+pyyaml==6.0.4
 requests==2.34.2
-ruff==0.17.5
+ruff==0.17.6
 scikit-learn==1.9.1
 scipy==1.17.1
 shap==0.51.0
 starlette==1.10.0
 streamlit==1.67.0
-uvicorn==0.54.0
+uvicorn==0.55.0
