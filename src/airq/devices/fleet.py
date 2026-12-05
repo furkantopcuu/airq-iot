@@ -181,10 +181,11 @@ def run_fleet(
             for s in sensors:  # same ts for all stations, in order
                 if s.tick(ts) is not None:
                     published += 1
+            speed_changed = False  # a new speed must apply at once, not after the old wait
             for b in range(beats):
                 beat_ts = ts + pd.Timedelta(minutes=b * heartbeat_sim_min)
-                if b > 0 and per_hour_s:
-                    _sleep_until(due + b * per_hour_s / beats, stop)
+                if b > 0 and per_hour_s and not speed_changed:
+                    speed_changed = not _sleep_until(due + b * per_hour_s / beats, stop, state)
                 for s in sensors:
                     if not s.offline_by_command:
                         s.publish_heartbeat(beat_ts)
@@ -192,8 +193,10 @@ def run_fleet(
                 on_hour(ts)
             idx += 1
             due += per_hour_s
-            if per_hour_s:
-                _sleep_until(due, stop)
+            if per_hour_s and not speed_changed:
+                speed_changed = not _sleep_until(due, stop, state)
+            if speed_changed:
+                due = time.monotonic()
     finally:  # Ctrl+C or end: flush delayed messages, publish `offline`, then disconnect
         if ctl_client is not None:
             disconnect(ctl_client)
@@ -231,10 +234,17 @@ def _start_controller(ctl: FleetController, host: str, port: int):
     return client
 
 
-def _sleep_until(target: float, stop: threading.Event) -> None:
-    delay = target - time.monotonic()
-    if delay > 0:
-        stop.wait(delay)
+def _sleep_until(target: float, stop: threading.Event, state: FleetState | None = None) -> bool:
+    """Wait until `target`. False when the wait was cut short because the speed changed."""
+    speed = None if state is None else state.speedup
+    while not stop.is_set():
+        if state is not None and state.speedup != speed:
+            return False
+        delay = target - time.monotonic()
+        if delay <= 0:
+            break
+        stop.wait(min(delay, 0.1))
+    return True
 
 
 def main() -> None:

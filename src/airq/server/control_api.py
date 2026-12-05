@@ -34,7 +34,8 @@ def active_state(rows: list[dict], sim_now: str | None) -> dict:
     """Fold the command log into what is in force now (pure; see tests).
 
     A fleet `reset` drops interventions and network emulation; the edge filter and the fleet
-    speed / pause state are NOT undone by it (the reset endpoint switches the filter on itself).
+    speed / pause state are NOT undone by it (the reset endpoint itself resumes the replay and
+    switches the filter on).
     """
     ok = [r for r in rows if r["acked"]]
     reset_at = max((r["rowid"] for r in ok if r["station"] == "fleet" and r["mode"] == "reset"),
@@ -198,6 +199,10 @@ def register(app: FastAPI, hub: ControlHub, get_con) -> None:
     def control_reset():
         hub.stop_player()
         out = {"fleet": send(build("fleet", {"action": "reset", "label": "reset"}))}
+        try:  # a paused replay would otherwise stay frozen after "reset everything"
+            out["resume"] = send(build("fleet", {"action": "resume", "label": "reset"}))
+        except HTTPException as exc:
+            out["resume"] = {"ok": False, "errors": [exc.detail]}
         try:
             out["edge"] = send(build("edge", {"filter": "on", "label": "reset"}))
         except HTTPException as exc:

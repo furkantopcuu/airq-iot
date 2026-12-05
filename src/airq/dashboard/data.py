@@ -21,6 +21,14 @@ AQI_BANDS = [
 UNKNOWN_BAND = {"label": "Veri yok", "color": "#BBBBBB", "text": "#000000", "index": None}
 THRESHOLDS = (75, 150)
 HORIZONS = (1, 6, 24)
+FLAG_LABELS = {
+    "missing": "eksik değer", "out_of_range": "aralık dışı", "rate_jump": "ani sıçrama",
+    "stuck": "takılı kalma", "pm_inconsistent": "PM2.5 > PM10",
+    "seq_gap": "arada kayıp mesaj", "duplicate": "tekrar mesaj",
+}  # fmt: skip
+# the flags that make the edge filter drop a value (the others only describe the message)
+REJECT_FLAGS = ("out_of_range", "rate_jump", "stuck", "pm_inconsistent")
+LAG_WARNING_H = 3  # forecasts this many simulated hours behind the readings are reported
 
 
 def aqi_band(pm25: float | None, bounds: tuple[float, ...] = AQI_BOUNDS) -> dict:
@@ -57,6 +65,10 @@ def station_card(info: dict, forecast_rows: list[dict], warmup_left: float | Non
     latest = latest_forecasts(forecast_rows)
     f6 = latest.get(6)
     last = info.get("last_pm25")
+    lag = None
+    if latest and info.get("last_ts"):
+        newest = max(r["made_at_ts"] for r in latest.values())
+        lag = (_dt(info["last_ts"]) - _dt(newest)).total_seconds() / 3600
     return {
         "station": info["station"],
         "online": info.get("status") == "online",
@@ -71,6 +83,7 @@ def station_card(info: dict, forecast_rows: list[dict], warmup_left: float | Non
         "warning": info.get("active_warnings", 0) > 0,
         "n_warnings": info.get("active_warnings", 0),
         "flags": info.get("quality_flags", []),
+        "forecast_lag_h": lag,
     }
 
 
@@ -100,25 +113,40 @@ def legend_html() -> str:
     return "<div style='font-size:0.8em'>PM2.5 (µg/m³) sınıfları: " + "".join(parts) + "</div>"
 
 
+def _missing_reason(card: dict) -> str:
+    """Why a card has no current value: refused by the edge filter, or nothing arrived."""
+    rejected = [f for f in card["flags"] if f in REJECT_FLAGS]
+    if rejected:
+        return "Edge filtresi değeri reddetti: " + ", ".join(FLAG_LABELS[f] for f in rejected)
+    if "missing" in card["flags"]:
+        return "Ölçüm yok (kayıtta ya da sensörde eksik)"
+    return "Veri yok"
+
+
 def card_html(card: dict) -> str:
     """HTML of one card (large font, high contrast, status in text as well as colour)."""
     # station names, flags and labels travel through MQTT: they are DATA, never markup
     esc = html.escape
     b = card["band"]
-    last = "—" if card["last_pm25"] is None else f"{card['last_pm25']:.0f}"
+    missing = card["last_pm25"] is None
+    last = "—" if missing else f"{card['last_pm25']:.0f}"
+    label = _missing_reason(card) if missing else b["label"]
     dot = "● çevrimiçi" if card["online"] else "○ çevrimdışı"
     chips = ""
+    values = []
     for h in HORIZONS:
         v = card.get("forecasts", {}).get(h)
         if v is None and h == 6 and card.get("forecast6") is not None:
             v = card["forecast6"]
         if v is None:
             continue
+        values.append(v)
         fb = aqi_band(v)
         chips += (
             f"<span title='{h} saat sonrası için tahmin ({esc(fb['label'])})' "
             f"style='background:{fb['color']};color:{fb['text']};padding:1px 6px;"
-            f"border-radius:3px;margin-right:4px;white-space:nowrap'>+{h} sa <b>{v:.0f}</b></span>"
+            "border-radius:3px;margin:0 4px 3px 0;white-space:nowrap;display:inline-block'>"
+            f"+{h} sa <b>{v:.0f}</b></span>"
         )
     if not chips:
         if card.get("warmup_left"):
@@ -128,30 +156,52 @@ def card_html(card: dict) -> str:
             )
         else:
             chips = "—"
-    badge = (
-        f"<div title='{esc(WARNING_HELP)}' style='background:#000;color:#fff;padding:2px 8px;"
-        "margin-top:6px;display:inline-block;border-radius:4px'>"
-        f"<b>⚠ UYARI</b> <span style='font-size:0.8em'>{card['n_warnings']} kayıt · son 24 sa"
-        "</span></div>"
-        if card["warning"]
-        else ""
-    )
-    flags = (
-        f"<div style='font-size:0.8em'>kalite: {esc(', '.join(card['flags']))}</div>"
-        if card["flags"]
-        else ""
-    )
+    badge = ""
+    if card["warning"]:
+        # loud while something is high now or forecast; quiet when the records are history
+        high = [v for v in [card["last_pm25"], *values] if v is not None and v > THRESHOLDS[0]]
+        style = "background:#000;color:#fff" if high else "background:#e4e4e4;color:#333"
+        title = "⚠ UYARI" if high else "geçmiş UYARI (şu an düşük)"
+        badge = (
+            f"<div title='{esc(WARNING_HELP)}' style='{style};padding:2px 8px;"
+            "margin-top:6px;display:inline-block;border-radius:4px'>"
+            f"<b>{title}</b> <span style='font-size:0.8em'>{card['n_warnings']} kayıt · "
+            "son 24 sa</span></div>"
+        )
+    notes = []
+    if card.get("n_neighbors") is not None:
+        notes.append(f"tahminde {card['n_neighbors']} komşu")
+    if card["flags"] and not missing:
+        notes.append("kalite: " + ", ".join(FLAG_LABELS.get(f, f) for f in card["flags"]))
+    extra = f"<div style='font-size:0.75em'>{esc(' · '.join(notes))}</div>" if notes else ""
+    if card["online"]:
+        frame, offline = f"border:3px solid {b['color']}", ""
+    else:
+        frame = "border:3px dashed #777;background:#efefef;color:#555"
+        offline = (
+            "<div style='background:#555;color:#fff;font-weight:800;text-align:center;"
+            "border-radius:4px;margin-top:4px'>ÇEVRİMDIŞI · değer eski</div>"
+        )
     return (
-        f"<div style='border:3px solid {b['color']};border-radius:8px;"
-        "padding:8px 10px;margin-bottom:8px'>"
-        f"<div style='font-size:1.1em;font-weight:700'>{esc(str(card['station']))}</div>"
-        f"<div style='font-size:0.75em'>{dot}</div>"
+        f"<div style='{frame};border-radius:8px;padding:8px 10px'>"
+        "<div style='font-size:1em;font-weight:700;white-space:nowrap;overflow:hidden;"
+        f"text-overflow:ellipsis' title='{esc(str(card['station']))}'>"
+        f"{esc(str(card['station']))}</div>"
+        f"<div style='font-size:0.75em'>{dot}</div>{offline}"
         f"<div style='background:{b['color']};color:{b['text']};padding:4px 8px;"
         f"border-radius:4px;margin-top:4px'><span style='font-size:1.8em;font-weight:800'>{last}"
         f"</span> <span style='font-size:0.8em'>µg/m³</span><br>"
-        f"<span style='font-size:0.85em'>{esc(b['label'])}</span></div>"
+        f"<span style='font-size:0.85em'>{esc(label)}</span></div>"
         f"<div style='margin-top:6px;font-size:0.85em'>Tahmin (µg/m³): {chips}</div>"
-        f"{badge}{flags}</div>"
+        f"{badge}{extra}</div>"
+    )
+
+
+def cards_html(cards: list[dict]) -> str:
+    """All cards in a grid that adapts to the width (projector or wide screen)."""
+    return (
+        "<div style='display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));"
+        "gap:10px;margin-bottom:12px'>" + "".join(card_html(c) for c in cards) + "</div>"
     )
 
 
@@ -160,25 +210,50 @@ def status_messages(
 ) -> list[tuple[str, str]]:
     """What the operator must know right now, as (level, text) with level info|warning|success."""
     out: list[tuple[str, str]] = []
-    fleet = (state or {}).get("fleet") or {}
+    state = state or {}
+    fleet = state.get("fleet") or {}
     online = sum(c["online"] for c in cards)
     if cards and online == 0:
         out.append(
             (
                 "warning",
                 "Hiçbir cihaz çevrimiçi değil: veri tekrarı bitmiş ya da filo durmuş olabilir. "
-                "Yeniden başlatmak için demoyu kapatıp `demo.ps1 -StopOld` çalıştır.",
+                "Yeniden başlatmak için fullbaslat.ps1 dosyasını tekrar çalıştır.",
             )
         )
     elif fleet.get("paused"):
-        out.append(("warning", "Filo duraklatıldı: yeni ölçüm gelmiyor. Filo > Devam ile sürdür."))
+        out.append(
+            ("warning", "Demo duraklatılmış: yeni ölçüm gelmiyor. Hazır olunca ▶ Devam'a bas.")
+        )
     if warmup_left:
         out.append(
             (
                 "info",
                 "Tahmin modeli ısınıyor: 240 simüle saatlik geçmiş gerekir, "
-                f"≈{warmup_left:.0f} saat kaldı. Bu sürede kartlarda tahmin görünmez; "
-                "hızı yavaşlatma.",
+                f"≈{warmup_left:.0f} saat kaldı. Bu sürede tahmin görünmez; senaryo ve hız "
+                "düğmeleri ısınma bitince açılır.",
+            )
+        )
+    if cards and 0 < online < len(cards):
+        names = ", ".join(str(c.get("station", "?")) for c in cards if not c["online"])
+        out.append(("info", f"{len(cards) - online} cihaz çevrimdışı: {names}."))
+    network = state.get("network") or {}
+    if network:
+        parts = "; ".join(
+            f"{'tümü' if k == 'all' else k}: kayıp %{v.get('loss_rate', 0) * 100:.0f}, "
+            f"gecikme {v.get('delay_ms', 0):.0f} ms"
+            for k, v in network.items()
+        )
+        out.append(("info", f"Ağ bozulması açık ({parts})."))
+    if state.get("edge_filter") == "off":
+        out.append(("info", "Edge filtresi KAPALI: bozuk değerler olduğu gibi geçiyor."))
+    lag = max((c.get("forecast_lag_h") or 0 for c in cards), default=0)
+    if lag >= LAG_WARNING_H and not warmup_left:
+        out.append(
+            (
+                "warning",
+                f"Tahminler ≈{lag:.0f} simüle saat geride (bilgisayar yoğun olabilir). "
+                "Diğer programları kapat ya da gerçekçi hıza geç.",
             )
         )
     if not out and cards:
@@ -274,9 +349,12 @@ def station_figure(
                       annotation_text=f"{th} µg/m³", annotation_position="top left")  # fmt: skip
     fig.update_layout(
         title=title, xaxis_title="Zaman (benzetim saati)", yaxis_title="PM2.5 (µg/m³)",
-        font={"size": 16}, template="plotly_white", height=440,
-        margin={"l": 60, "r": 20, "t": 50, "b": 50}, legend={"orientation": "h", "y": -0.25},
+        font={"size": 16}, template="plotly_white", height=560, uirevision=title or "chart",
+        margin={"l": 60, "r": 20, "t": 50, "b": 170},
+        legend={"orientation": "h", "y": -0.3, "yanchor": "top", "x": 0},
     )  # fmt: skip
+    # numeric dates: no English month names on a Turkish screen
+    fig.update_xaxes(tickformat="%d.%m<br>%H:%M", hoverformat="%d.%m.%Y %H:%M")
     return fig
 
 
@@ -286,8 +364,14 @@ def warnings_table(warnings: list[dict], readings_by_station: dict[str, list[dic
     out = []
     for w in warnings:
         target = _dt(w["made_at_ts"]) + timedelta(hours=w["horizon"])
-        seen = obs.get(w["station"], {}).get(target)
-        happened = "bilinmiyor" if seen is None else ("evet" if seen > w["threshold"] else "hayır")
+        series = obs.get(w["station"], {})
+        seen = series.get(target)
+        if seen is not None:
+            happened = "evet" if seen > w["threshold"] else "hayır"
+        elif not series or target > max(series):
+            happened = "henüz zamanı gelmedi"
+        else:
+            happened = "ölçüm yok"
         out.append({
             "İstasyon": w["station"], "Uyarı zamanı": w["made_at_ts"], "Ufuk (sa)": w["horizon"],
             "Eşik (µg/m³)": w["threshold"], "Tahmin (µg/m³)": round(w["yhat"], 1),

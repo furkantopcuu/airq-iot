@@ -35,9 +35,10 @@ RESTART = 75  # run_demo returns this when the replay ended and --loop asks for 
 
 GUIDE = """
 Demo hazır. Tarayıcıda Senaryo Kontrol + Canlı izleme sayfasını aç: {dash}
- A) Planlı akış (~3 dk): sol panelde "Hazır senaryolar" -> sırayla
+ Isınma (~1 dk) bitince demo duraklar; hazır olunca "▶ Devam" düğmesine bas.
+ A) Planlı akış (~3 dk): sol panelde "1 · Hazır senaryolar" -> sırayla
 {flow}
- B) Serbest test: "Müdahale (cihaz)" bölümünden istasyon ve değer seç, "Müdahaleyi gönder".
+ B) Serbest test: "2 · Müdahale" bölümünden istasyon ve değer seç, "Müdahaleyi gönder".
  "Her şeyi sıfırla" her zaman temiz duruma döner. Ctrl+C her şeyi kapatır.
 """
 OFFLINE_NOTE = (
@@ -234,7 +235,8 @@ def run_demo(cfg: dict, args) -> int:
                 pred_args = ["airq.server.predictor", "--broker", broker, "--db", str(db_path)]
                 if (paths["models"] / "quantile_calibration.json").exists():
                     pred_args.append("--quantiles")  # RQ4: the dashboard draws the q10-q90 band
-                stack.spawn("predictor", pred_args)
+                # 12 rows per hour: extra LightGBM threads only burn CPU and let forecasts lag
+                stack.spawn("predictor", pred_args, env={"OMP_NUM_THREADS": "1"})
         stack.spawn("api", api_args(api_port))
         if not wait_for(
             lambda: httpx.get(f"http://127.0.0.1:{api_port}/health").status_code == 200, 30
@@ -248,7 +250,8 @@ def run_demo(cfg: dict, args) -> int:
         if not args.offline:
             time.sleep(4.0)  # services subscribe before the first reading
             stack.spawn("fleet", fleet_args(d["start"], d["end"], d["warmup_speedup"], broker))
-            switch_to_demo_speed(cfg, db_path, broker, stack)
+            pause = not getattr(args, "no_pause", False)
+            switch_to_demo_speed(cfg, db_path, broker, stack, pause=pause)
         print(GUIDE.format(dash=dash_url, flow=flow_text(d["scenario_flow"])))
         if not args.no_browser:
             webbrowser.open(dash_url)
@@ -279,9 +282,27 @@ def run_demo(cfg: dict, args) -> int:
             proc.terminate()
 
 
-def switch_to_demo_speed(cfg: dict, db_path: Path, broker: str, stack: Stack) -> None:
+def after_warmup_commands(speed: float, pause: bool, stamp: int) -> list[FleetControl]:
+    """What the fleet is told when the warm-up is over: demo speed, then (optionally) pause."""
+    cmds = [("speedup", float(speed))] + ([("pause", None)] if pause else [])
+    return [
+        FleetControl(
+            cmd_id=f"demo-{action}-{stamp}",
+            issued_at=datetime.now(),
+            action=action,
+            value=value,
+            label=f"demo-{action}",
+        )  # fmt: skip
+        for action, value in cmds
+    ]
+
+
+def switch_to_demo_speed(
+    cfg: dict, db_path: Path, broker: str, stack: Stack, pause: bool = False
+) -> None:
     """Drop the fleet from warm-up speed to demo speed once the warm-up hours are played.
 
+    With `pause` the replay then waits, so the presenter starts the show when ready.
     Runs in a background thread so the main loop stays responsive."""
     d = cfg["demo"]
     zero = pd.Timestamp(d["start"]) + d["warmup_h"] * HOUR
@@ -295,12 +316,12 @@ def switch_to_demo_speed(cfg: dict, db_path: Path, broker: str, stack: Stack) ->
             while stack.alive("fleet"):
                 now = clock()
                 if now is not None and now >= zero:
-                    msg = FleetControl(
-                        cmd_id=f"demo-speed-{int(time.time())}", issued_at=datetime.now(),
-                        action="speedup", value=float(d["speedup"]), label="demo-speed",
-                    )  # fmt: skip
-                    ctl.send(msg)
+                    for msg in after_warmup_commands(d["speedup"], pause, int(time.time())):
+                        ctl.send(msg)
+                        ctl.wait_acks(msg.cmd_id, 1, 3.0)
                     print(f"Isınma bitti ({now}); hız {d['speedup']}× olarak ayarlandı.")
+                    if pause:
+                        print("Demo DURAKLATILDI: hazır olunca panoda '▶ Devam' düğmesine bas.")
                     return
                 time.sleep(0.5)
         finally:

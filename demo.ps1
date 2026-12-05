@@ -5,7 +5,7 @@
 .DESCRIPTION
   Runs `python -m scripts.demo` with the project's own virtual environment, so nothing has to be
   activated first. The demo starts at the fast pace (3600x: one simulated hour per second). Inside the
-  dashboard, Senaryo Kontrol > Filo has two buttons that switch the pace while the demo runs:
+  dashboard, Senaryo Kontrol > Hiz ve duraklatma has two buttons that switch the pace while the demo runs:
   "Hizli (3600x)" and "Gercekci (60x: one new reading per station per minute)".
 
 .EXAMPLE
@@ -59,6 +59,6 @@ if ($Speedup -gt 0) { $demoArgs += @("--speedup", $Speedup) }
 if ($NoBrowser) { $demoArgs += "--no-browser" }
 
 Write-Host "Demo basliyor. Pano: http://127.0.0.1:8501  (Ctrl+C her seyi kapatir)" -ForegroundColor Cyan
-Write-Host "Hiz: panoda Senaryo Kontrol > Filo > 'Hizli (3600x)' / 'Gercekci (60x)'" -ForegroundColor Cyan
+Write-Host "Hiz: panoda Senaryo Kontrol > '3 - Hiz ve duraklatma': 'Hizli (3600x)' / 'Gercekci (60x)'" -ForegroundColor Cyan
 & $py -m scripts.demo @demoArgs
 exit $LASTEXITCODE

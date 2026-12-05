@@ -187,7 +187,7 @@ def test_control_panel_shows_the_reason_when_the_api_refuses(live_api):
     at.number_input(key="ctl_duration").set_value(0.0)  # a ramp needs a length
     at.button(key="ctl_send_device").click().run()
     assert len(_sent("Command")) == n  # nothing was published
-    assert any("duration_h" in e.value for e in at.error)
+    assert any("Süre gerekli" in e.value for e in at.error)
 
 
 def test_control_panel_edge_fleet_network_and_reset_buttons(live_api):
@@ -203,7 +203,8 @@ def test_control_panel_edge_fleet_network_and_reset_buttons(live_api):
     net = _sent("NetControl")[-1]
     assert (net.loss_rate, net.delay_ms, net.target) == (0.2, 300.0, "all")
     at.button(key="ctl_reset").click().run()
-    assert _sent("FleetControl")[-1].action == "reset" and _sent("EdgeControl")[-1].filter == "on"
+    assert [m.action for m in _sent("FleetControl")[-2:]] == ["reset", "resume"]
+    assert _sent("EdgeControl")[-1].filter == "on"
     assert not at.exception
 
 

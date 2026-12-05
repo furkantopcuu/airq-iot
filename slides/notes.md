@@ -45,6 +45,7 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 
 ## 7. Canlı demo (3,5 dk)
 - Başlatma: tek komut; bu sırada bir cümle: "Beş süreç ayağa kalkıyor"
+- Demoyu sunumdan 3-4 dakika önce aç: ısınma bitince duraklar. Sırada: senaryoyu seç, "Senaryoyu çalıştır", sonra "▶ Devam"
 - A) `gercek_haze_replay`: tahmin yükselir, uyarı epizottan önce çıkar; sonra `sensor_takilmasi`: edge kapalı/açık farkı; `cihaz_kopmasi`: kartlar offline (LWT); `ag_bozulmasi`: teslim oranı düşer, sistem çalışır
 - B) Serbest test: jüriden istasyon ve değer iste; geçersiz değer reddedilir; "Sıfırla" her zaman çalışır
 - Çökerse: `--offline` + GIF + ekran görüntüleri; panik yok, "yedek planımız var" de

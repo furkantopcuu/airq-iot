@@ -141,7 +141,7 @@ def test_reset_clears_everything_and_switches_the_filter_on(stack):
         (type(m).__name__, getattr(m, "action", None) or getattr(m, "filter", None))
         for m in ctl.sent
     ]
-    assert kinds == [("FleetControl", "reset"), ("EdgeControl", "on")]
+    assert kinds == [("FleetControl", "reset"), ("FleetControl", "resume"), ("EdgeControl", "on")]
 
 
 def test_scenarios_are_listed_and_run_in_simulated_time(stack):
