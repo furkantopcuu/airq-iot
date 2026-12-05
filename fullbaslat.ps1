@@ -61,8 +61,12 @@ if (-not (Test-Path $py)) {
     if ($sys -eq "py") { & py -3 -m venv .venv } else { & python -m venv .venv }
     if (-not (Test-Path $py)) { Fail "Sanal ortam olusturulamadi." }
 }
+# a failing import writes to stderr: with "Stop" PowerShell 5.1 would abort here instead of installing
+$ErrorActionPreference = "Continue"
 & $py -c "import airq, streamlit, paho.mqtt, lightgbm, fastapi, uvicorn" 2>$null
-if ($LASTEXITCODE -ne 0) {
+$importOk = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = "Stop"
+if (-not $importOk) {
     Write-Host "Paketler kuruluyor (pip install -e .[all]) ..."
     & $py -m pip install --quiet --upgrade pip
     & $py -m pip install --quiet -e ".[all]"
@@ -72,6 +76,25 @@ Write-Host "Ortam hazir."
 
 # ---------------------------------------------------------------- 2. close an old demo
 Step "2/4 Acik demo varsa kapatiliyor"
+function Stop-OwnChildren {
+    $all = @(Get-CimInstance Win32_Process)
+    $queue = New-Object System.Collections.Queue
+    $queue.Enqueue([int]$PID)
+    $seen = @{}
+    while ($queue.Count -gt 0) {
+        $parent = $queue.Dequeue()
+        foreach ($child in $all) {
+            if ([int]$child.ParentProcessId -ne $parent -or $seen.ContainsKey([int]$child.ProcessId)) { continue }
+            $seen[[int]$child.ProcessId] = $child.Name
+            $queue.Enqueue([int]$child.ProcessId)
+        }
+    }
+    foreach ($id in $seen.Keys) {
+        if ($seen[$id] -in @("python.exe", "mosquitto.exe")) {
+            Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
 function Get-DemoProcesses {
     $procs = @()
     $procs += Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
@@ -134,12 +157,13 @@ if ($Realistic) { $demoArgs += "--realistic" }
 if ($NoBrowser) { $demoArgs += "--no-browser" }
 Write-Host "Pano: http://127.0.0.1:8501" -ForegroundColor Green
 Write-Host "Ilk yaklasik 1 dakika tahmin modeli isiniyor; kartlarda 'isiniyor' yazar, sonra tahminler gelir." -ForegroundColor Green
+Write-Host "Isinma bitince demo DURAKLAR: hazir olunca panoda 'Devam' dugmesine bas." -ForegroundColor Yellow
 Write-Host "Hiz: panoda Senaryo Kontrol > Hiz ve duraklatma. Kapatmak icin Ctrl+C." -ForegroundColor Green
 try {
     & $py -m scripts.demo @demoArgs
 } finally {
-    # whatever is left of this run (a killed window leaves children behind)
-    foreach ($p in (Get-DemoProcesses)) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+    # only what THIS window started: a newer start of this script must not be shut down by this one
+    Stop-OwnChildren
 }
 Write-Host ""
 Write-Host "Demo kapandi."

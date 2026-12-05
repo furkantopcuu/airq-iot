@@ -6,6 +6,7 @@ experiment results.
 """
 
 import os
+from datetime import datetime
 
 import pandas as pd
 import streamlit as st
@@ -17,7 +18,8 @@ from airq.dashboard.client import ApiClient, ApiError
 st.set_page_config(page_title="airq-iot", page_icon="🌫️", layout="wide")
 st.markdown(
     "<style>html, body, [class*='css'] {font-size: 18px;} "
-    "h1, h2, h3 {font-weight: 800;} .block-container {padding-top: 1.5rem;}</style>",
+    "h1, h2, h3 {font-weight: 800;} .block-container {padding-top: 1.5rem;} "
+    ".stAppDeployButton {display: none;}</style>",
     unsafe_allow_html=True,
 )
 FIGURES = [
@@ -101,10 +103,13 @@ def load_cards() -> list[dict]:
     return cards
 
 
-def render_cards(cards: list[dict], columns: int = 4) -> None:
-    cols = st.columns(columns)
-    for i, card in enumerate(cards):
-        cols[i % columns].markdown(dash.card_html(card), unsafe_allow_html=True)
+def render_cards(cards: list[dict]) -> None:
+    st.markdown(dash.cards_html(cards), unsafe_allow_html=True)
+
+
+def default_station(names: list[str]) -> int:
+    """Dongsi first: the sensor scenarios act on it."""
+    return names.index("Dongsi") if "Dongsi" in names else 0
 
 
 STATION_CHART_HELP = (
@@ -126,7 +131,9 @@ def station_chart(station: str, hours: int) -> None:
     forecast = dash.shift_rows(forecast, ("made_at_ts", "target_ts"), shift)
     warns = dash.shift_rows(warns, ("made_at_ts",), shift)
     st.plotly_chart(
-        dash.station_figure(readings, forecast, warns, title=station), use_container_width=True
+        dash.station_figure(readings, forecast, warns, title=station),
+        use_container_width=True,
+        key=f"chart_{station}",  # same element across refreshes, so zoom is kept
     )
 
 
@@ -140,8 +147,14 @@ def send(path: str, body: dict | None = None) -> None:
     try:
         ok, text = ctl.result_text(api.post(path, body))
     except ApiError as exc:
-        ok, text = False, str(exc)
+        ok, text = False, ctl.friendly_error(str(exc))
     st.session_state["ctl_result"] = (ok, text)
+
+
+def act(path: str, body: dict | None = None) -> None:
+    """Send from inside a self-refreshing section, then redraw the whole page."""
+    send(path, body)
+    st.rerun()
 
 
 def fleet_state() -> dict:
@@ -151,6 +164,87 @@ def fleet_state() -> dict:
         return {}
 
 
+def scenario_section() -> None:
+    """Preset scenarios; redraws itself so that it unlocks when the warm-up ends."""
+    try:
+        scenarios = api.get("/control/scenarios")
+    except ApiError as exc:
+        st.error(str(exc))
+        return
+    if not scenarios:
+        return
+    by_name = {s["name"]: s for s in scenarios}
+    name = st.selectbox(
+        "Senaryo",
+        ctl.scenario_order(list(by_name)),
+        format_func=ctl.scenario_title,
+        key="ctl_scenario",
+    )
+    st.caption(by_name[name]["description"])
+    if name in ctl.SCENARIO_WATCH:
+        st.caption("**Neye bak:** " + ctl.SCENARIO_WATCH[name])
+    left = warmup_left()
+    if left:
+        st.info("Senaryolar ısınma bitince başlatılabilir.")
+    elif ctl.haze_is_over(name, fleet_state().get("sim_now")):
+        st.warning(
+            "Bu koşuda haze başlangıcı geçti. Göstermek için fullbaslat.ps1 ile yeniden başlat."
+        )
+    if st.button(
+        "Senaryoyu çalıştır",
+        key="ctl_run_scenario",
+        type="primary",
+        use_container_width=True,
+        disabled=bool(left),
+    ):
+        act(f"/control/scenario/{name}")
+
+
+def speed_section() -> None:
+    """Pause / resume and pace; redraws itself so that it shows the current state."""
+    fleet = fleet_state().get("fleet") or {}
+    paused = bool(fleet.get("paused"))
+    if fleet:
+        now = "duraklatıldı" if paused else "çalışıyor"
+        speed_now = fleet.get("speedup")
+        st.caption(f"Şu an: {now}" + (f", hız {speed_now:g}×" if speed_now else ""))
+    left = warmup_left()
+    if left:
+        st.warning(
+            f"Isınma sürüyor (≈{left:.0f} simüle saat). Hız ve duraklatma ısınma bitince açılır."
+        )
+    locked = bool(left)
+    if st.button(
+        "▶ Devam",
+        key="ctl_resume",
+        use_container_width=True,
+        type="primary" if paused else "secondary",
+    ):
+        act("/control/fleet", {"action": "resume"})
+    if st.button("⏸ Duraklat", key="ctl_pause", use_container_width=True, disabled=locked,
+                 help="Yeni ölçüm gelmez"):  # fmt: skip
+        act("/control/fleet", {"action": "pause"})
+    if st.button("Hızlı (3600×)", key="ctl_speed_fast", help="1 sn = 1 simüle saat",
+                 use_container_width=True, disabled=locked):  # fmt: skip
+        act("/control/fleet", ctl.speed_payload(ctl.SPEED_FAST))
+    if st.button("Gerçekçi (60×)", key="ctl_speed_real", help="1 dk = 1 simüle saat",
+                 use_container_width=True, disabled=locked):  # fmt: skip
+        act("/control/fleet", ctl.speed_payload(ctl.SPEED_REALISTIC))
+    st.caption(
+        "Hızlı: değerler saniyede bir saat ilerler (sunum için). "
+        "Gerçekçi: her istasyon dakikada bir yeni ölçüm alır."
+    )
+    speed = st.number_input("Özel hız (×)", min_value=1.0, value=3600.0, key="ctl_speed",
+                            help="3600 = 1 sn'de 1 simüle saat")  # fmt: skip
+    if st.button("Hızı uygula", key="ctl_speedup", use_container_width=True, disabled=locked):
+        act("/control/fleet", ctl.speed_payload(speed))
+
+
+def edge_now() -> None:
+    on = fleet_state().get("edge_filter", "on") == "on"
+    st.caption(f"Şu an: filtre **{'açık' if on else 'KAPALI'}**")
+
+
 def control_panel(names: list[str]) -> None:
     """Senaryo Kontrol: scenarios, device interventions, pace, network, edge filter (spec 9)."""
     st.subheader("Kontrol paneli")
@@ -158,29 +252,16 @@ def control_panel(names: list[str]) -> None:
         "Bir hazır senaryo çalıştır ya da kendin bir müdahale gönder. Etkisi sağdaki kartlarda, "
         "grafikte ve puan tablosunda görünür."
     )
+    result = st.empty()  # the outcome of the last command, next to the top of the panel
     with st.expander("1 · Hazır senaryolar", expanded=True):
-        try:
-            scenarios = api.get("/control/scenarios")
-        except ApiError as exc:
-            scenarios = []
-            st.error(str(exc))
-        if scenarios:
-            by_name = {s["name"]: s for s in scenarios}
-            name = st.selectbox("Senaryo", list(by_name), key="ctl_scenario")
-            st.caption(by_name[name]["description"])
-            if st.button(
-                "Senaryoyu çalıştır",
-                key="ctl_run_scenario",
-                type="primary",
-                use_container_width=True,
-            ):
-                send(f"/control/scenario/{name}")
+        st.fragment(run_every=refresh)(scenario_section)()
     with st.expander("2 · Müdahale (bir istasyon ya da hepsi)"):
         target = st.selectbox(
             "İstasyon",
             [ctl.ALL, *names],
+            format_func=lambda v: ctl.ALL_LABEL if v == ctl.ALL else v,
             key="ctl_target",
-            help="'all': tüm istasyonlara uygulanır",
+            help="'tümü': bütün istasyonlara uygulanır",
         )
         variables = st.multiselect(
             "Değişken", ["pm25", "pm10"], default=["pm25"], key="ctl_vars",
@@ -230,40 +311,15 @@ def control_panel(names: list[str]) -> None:
         ):
             send("/control/device", ctl.device_payload(target, variables, mode, **kw))
     with st.expander("3 · Hız ve duraklatma", expanded=True):
-        state = fleet_state()
-        fleet = state.get("fleet") or {}
-        if fleet:
-            now = "duraklatıldı" if fleet.get("paused") else "çalışıyor"
-            speed_now = fleet.get("speedup")
-            st.caption(f"Şu an: {now}" + (f", hız {speed_now:g}×" if speed_now else ""))
-        c1, c2 = st.columns(2)
-        if c1.button("Duraklat", key="ctl_pause", help="Yeni ölçüm gelmez"):
-            send("/control/fleet", {"action": "pause"})
-        if c2.button("Devam", key="ctl_resume"):
-            send("/control/fleet", {"action": "resume"})
-        left = warmup_left()
-        if left:
-            st.warning(
-                f"Isınma sürüyor (tahmin için ≈{left:.0f} simüle saat kaldı). "
-                "Hızı şimdi yavaşlatma: tahmin gecikir."
-            )
-        if st.button("Hızlı (3600×)", key="ctl_speed_fast", help="1 sn = 1 simüle saat",
-                     use_container_width=True):  # fmt: skip
-            send("/control/fleet", ctl.speed_payload(ctl.SPEED_FAST))
-        if st.button("Gerçekçi (60×)", key="ctl_speed_real", help="1 dk = 1 simüle saat",
-                     use_container_width=True):  # fmt: skip
-            send("/control/fleet", ctl.speed_payload(ctl.SPEED_REALISTIC))
-        st.caption(
-            "Hızlı: değerler saniyede bir saat ilerler (sunum için). "
-            "Gerçekçi: her istasyon dakikada bir yeni ölçüm alır."
-        )
-        speed = st.number_input("Özel hız (×)", min_value=1.0, value=3600.0, key="ctl_speed",
-                                help="3600 = 1 sn'de 1 simüle saat")  # fmt: skip
-        if st.button("Hızı uygula", key="ctl_speedup", use_container_width=True):
-            send("/control/fleet", ctl.speed_payload(speed))
+        st.fragment(run_every=refresh)(speed_section)()
     with st.expander("4 · Ağ bozulması"):
         st.caption("Mesajların ağda bozulmasını taklit eder (uygulama katmanında).")
-        net_target = st.selectbox("Hedef", [ctl.ALL, *names], key="ctl_net_target")
+        net_target = st.selectbox(
+            "Hedef",
+            [ctl.ALL, *names],
+            format_func=lambda v: ctl.ALL_LABEL if v == ctl.ALL else v,
+            key="ctl_net_target",
+        )
         loss = st.slider("Mesaj kaybı", 0.0, 0.5, 0.0, 0.05, key="ctl_loss",
                          help="Hiç yayınlanmayan mesajların oranı")  # fmt: skip
         delay = st.number_input("Gecikme (ms)", min_value=0.0, value=0.0, key="ctl_delay")
@@ -281,18 +337,19 @@ def control_panel(names: list[str]) -> None:
             "Açıkken edge, 5 kurala uymayan değeri güvenilmez işaretler (tahmin onu kullanmaz); "
             "kapalıyken değer olduğu gibi geçer."
         )
+        st.fragment(run_every=refresh)(edge_now)()
         choice = st.radio("Filtre", ["on", "off"], horizontal=True, key="ctl_edge",
                           format_func={"on": "Açık", "off": "Kapalı"}.get)  # fmt: skip
         if st.button("Filtreyi uygula", key="ctl_edge_apply", use_container_width=True):
             send("/control/edge", {"filter": choice})
     if st.button(
         "Her şeyi sıfırla", key="ctl_reset", use_container_width=True,
-        help="Müdahaleleri, ağ bozulmasını ve senaryoyu temizler",
+        help="Müdahaleleri, ağ bozulmasını ve senaryoyu temizler; duraklamışsa devam ettirir",
     ):  # fmt: skip
         send("/control/reset")
     if "ctl_result" in st.session_state:
         ok, text = st.session_state["ctl_result"]
-        (st.success if ok else st.error)(text)
+        (result.success if ok else result.error)(text)
 
 
 def active_and_scorecard() -> None:
@@ -306,8 +363,9 @@ def active_and_scorecard() -> None:
     st.caption(ctl.status_line(state))
     scenario = state.get("scenario")
     if scenario and scenario.get("name"):
+        title = ctl.scenario_title(scenario["name"])
         st.progress(scenario["steps_fired"] / max(scenario["steps_total"], 1),
-                    text=f"Senaryo: {scenario['name']} ({scenario['steps_fired']}/"
+                    text=f"Senaryo: {title} ({scenario['steps_fired']}/"
                          f"{scenario['steps_total']} adım)")  # fmt: skip
     shift = offset()
     active = ctl.format_active(state, lambda ts: dash.shift_iso(ts, shift))
@@ -321,7 +379,8 @@ def active_and_scorecard() -> None:
     if table.empty:
         st.info("Henüz puanlanacak müdahale yok.")
     else:
-        st.caption(f"Referans: {board['reference']}")
+        recorded = board["reference"] == "recorded data replay"
+        st.caption(f"Hata, {'kayıtlı (temiz) veriye' if recorded else 'gözlenen veriye'} göre.")
         st.dataframe(table, use_container_width=True, hide_index=True)
 
 
@@ -340,9 +399,13 @@ dalgası bu yüzden birden çok kayıt üretir. Ayrıntılar: Uyarılar sayfası
 göster" açıkken en yeni ölçüm şu anki tarih ve saat olarak görünür (ölçümler arası süreler aynıdır);
 kapatınca kaydın özgün tarihleri görünür.
 
-**Kontrol paneli:** soldan hazır senaryo çalıştır ya da kendin müdahale gönder; **Hız** bölümünde
-Hızlı (sunum) ve Gerçekçi (yavaş) hız arasında geçiş yapılır. Sonuç grafikte ve **Puan tablosu**nda
-görünür.
+**Gri, kesik çizgili kart:** cihaz çevrimdışı; gördüğün değer eskidir.
+
+**Başlangıç:** ısınma (~1 dk) bitince demo duraklar; hazır olunca **▶ Devam**'a bas.
+
+**Kontrol paneli:** soldan hazır senaryo çalıştır ya da kendin müdahale gönder; **3 · Hız ve
+duraklatma** bölümünde Hızlı (sunum) ve Gerçekçi (yavaş) hız arasında geçiş yapılır. Sonuç grafikte
+ve **Puan tablosu**nda görünür.
 """
 
 
@@ -355,7 +418,7 @@ def page_live() -> None:
         return
     with st.expander("Bu ekranı nasıl okurum?"):
         st.markdown(HOW_TO_READ)
-    left, right = st.columns([1.2, 3])
+    left, right = st.columns([1.3, 3])
     with left:
         control_panel(names)
 
@@ -368,6 +431,14 @@ def page_live() -> None:
         state = fleet_state()
         for level, text in dash.status_messages(cards, state, warmup_left()):
             {"info": st.info, "warning": st.warning, "success": st.success}[level](text)
+        if (state.get("fleet") or {}).get("paused"):
+            st.button(
+                "▶ Devam (demoyu başlat)",
+                key="live_resume",
+                type="primary",
+                on_click=send,
+                args=("/control/fleet", {"action": "resume"}),
+            )
         n = len(cards)
         c1, c2 = st.columns(2)
         c1.metric("Çevrimiçi cihaz", f"{sum(c['online'] for c in cards)} / {n}")
@@ -380,15 +451,19 @@ def page_live() -> None:
         note = f" (kayıttaki özgün zaman: {last_ts.replace('T', ' ')[:16]})" if show_today else ""
         st.caption(f"Son ölçüm zamanı: {shown.replace('T', ' ')[:16] or '—'}{note}")
         st.markdown(dash.legend_html(), unsafe_allow_html=True)
-        render_cards(cards, columns=4)
-        station = st.selectbox("Grafik için istasyon", names, key="live_station") if names else None
+        render_cards(cards)
+        station = None
+        if names:
+            station = st.selectbox(
+                "Grafik için istasyon", names, index=default_station(names), key="live_station"
+            )
         if station:
             station_chart(station, 72)
             st.caption(STATION_CHART_HELP)
-        active_and_scorecard()
 
     with right:
         live(body)
+    live(active_and_scorecard)  # full page width: no column is cut off on a projector
 
 
 def page_network() -> None:
@@ -398,7 +473,7 @@ def page_network() -> None:
         '"Bu ekranı nasıl okurum?" bölümüne bak.'
     )
     st.markdown(dash.legend_html(), unsafe_allow_html=True)
-    live(lambda: render_cards(load_cards(), columns=4))
+    live(lambda: render_cards(load_cards()))
 
 
 def page_station() -> None:
@@ -407,7 +482,7 @@ def page_station() -> None:
     if not names:
         st.warning("Henüz veri yok.")
         return
-    station = st.selectbox("İstasyon", names)
+    station = st.selectbox("İstasyon", names, index=default_station(names))
     hours = st.slider("Geçmiş penceresi (simüle saat)", 24, 240, 72)
 
     def body():
@@ -434,19 +509,26 @@ def page_warnings() -> None:
         if not warns:
             st.info("Henüz uyarı yok.")
             return
-        readings = {s: api.get(f"/readings/{s}", hours=240) for s in {w["station"] for w in warns}}
+        # enough history to look up every warning's target hour
+        hours, now = 240, sim_now()
+        if now:
+            first = min(w["made_at_ts"] for w in warns)
+            span = datetime.fromisoformat(now) - datetime.fromisoformat(first)
+            hours = min(24 * 365, max(24, int(span.total_seconds() // 3600) + 25))
+        stations = {w["station"] for w in warns}
+        readings = {s: api.get(f"/readings/{s}", hours=hours) for s in stations}
         rows = sorted(dash.warnings_table(warns, readings), key=lambda r: r["Uyarı zamanı"],
                       reverse=True)  # fmt: skip
-        known = [r for r in rows if r["Gerçekleşti mi"] != "bilinmiyor"]
+        known = [r for r in rows if r["Gerçekleşti mi"] in ("evet", "hayır")]
         rows = dash.shift_rows(rows, ("Uyarı zamanı",), offset())
         hit = sum(r["Gerçekleşti mi"] == "evet" for r in known)
         st.markdown(
             f"**{len(rows)} kayıt**, {len({r['İstasyon'] for r in rows})} istasyon"
-            + (f" · hedef saati bilinenlerin {hit} / {len(known)}'i gerçekleşti" if known else "")
+            + (f" · hedef saati geçenlerden gerçekleşen: {hit} / {len(known)}" if known else "")
         )
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
-    live(body)
+    st.fragment(run_every=max(refresh, 5))(body)()  # many rows: refresh calmly
 
 
 def page_system() -> None:

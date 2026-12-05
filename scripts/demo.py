@@ -4,6 +4,7 @@
 --smoke     start the stack on a private broker, send one command through the API, stop
 --speedup N play the replay N times faster than real time (default 3600 = 1 s per simulated hour)
 --no-loop   stop when the replay ends (default: start again from the beginning, until Ctrl+C)
+--no-pause  do not wait for the presenter after the warm-up
 --realistic slow, realistic pace: 60x = one new reading per station per minute (a free-test mode)
 """
 
@@ -65,6 +66,11 @@ def main() -> int:
         help="stop when the replay ends (default: start again from the beginning, until Ctrl+C)",
     )
     ap.add_argument("--loop", dest="loop", action="store_true", help=argparse.SUPPRESS)  # old flag
+    ap.add_argument(
+        "--no-pause",
+        action="store_true",
+        help="do not pause after the warm-up (default: wait for the presenter to press Devam)",
+    )
     ap.set_defaults(loop=True)
     args = ap.parse_args()
     sys.stdout.reconfigure(errors="replace")  # a console without Turkish letters must not crash
@@ -84,6 +90,7 @@ def run_loop(cfg: dict, args, run=run_demo) -> int:
         if code != RESTART:
             return code
         args.no_browser = True  # the open browser tab reconnects to the restarted dashboard
+        args.no_pause = True  # only the first start waits for the presenter
 
 
 if __name__ == "__main__":

@@ -5,6 +5,8 @@ Kept free of Streamlit so they are unit-testable; app.py only renders them.
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 
 MODE_LABELS = {
@@ -28,8 +30,75 @@ MODE_HELP = {
 PERTURB_LABELS = {"spike": "Ani sıçrama (spike)", "stuck": "Takılı kalma (stuck)",
                   "dropout": "Kesinti (dropout)"}  # fmt: skip
 ALL = "all"
+ALL_LABEL = "tümü"
+# presentation order first (the planned flow), then the extra scenarios
+SCENARIO_TITLES = {
+    "gercek_haze_replay": "1 · Gerçek haze olayı (erken uyarı)",
+    "sensor_takilmasi": "2 · Sensör takılması (Dongsi)",
+    "cihaz_kopmasi": "3 · Cihaz kopması (3 istasyon)",
+    "ag_bozulmasi": "4 · Ağ bozulması (kayıp ve gecikme)",
+    "sensor_sicramasi": "Ek · Sensör sıçraması (Dongsi)",
+    "yerel_artis": "Ek · Yerel kirlilik artışı (Dongsi)",
+    "bolgesel_artis": "Ek · Bölgesel kirlilik artışı (tüm istasyonlar)",
+}
+SCENARIO_WATCH = {
+    "gercek_haze_replay": "Kartlardaki tahminlere ve UYARI rozetlerine bak: haze başlamadan "
+    "yükselmeleri gerekir. Demo duraklamışken başlat, sonra ▶ Devam de.",
+    "sensor_takilmasi": "Dongsi grafiğine ve puan tablosuna bak: edge açık ve kapalı satırlarının "
+    "hatası farklı çıkar.",
+    "cihaz_kopmasi": "Üç kart ÇEVRİMDIŞI olur; diğer kartlarda tahminde kullanılan komşu sayısı "
+    "düşer.",
+    "ag_bozulmasi": "Üstte ağ bozulması bandı çıkar; puan tablosunda teslim oranı düşer.",
+    "sensor_sicramasi": "Dongsi grafiğinde sıçramayı ve edge açık/kapalı farkını izle.",
+    "yerel_artis": "Dongsi tahmini yükselir; komşu Huairou etkilenmemeli.",
+    "bolgesel_artis": "Bütün kartlarda tahminler yükselir ve uyarı çıkar.",
+}
+# onset of the haze episode replayed by gercek_haze_replay (recorded time)
+HAZE_ONSET = "2017-01-04T15:00:00"
 # replay pace presets (x real time): fast = one simulated hour per second, realistic = per minute
 SPEED_FAST, SPEED_REALISTIC = 3600.0, 60.0
+
+
+def scenario_order(names: list[str]) -> list[str]:
+    known = [n for n in SCENARIO_TITLES if n in names]
+    return known + sorted(n for n in names if n not in SCENARIO_TITLES)
+
+
+def scenario_title(name: str) -> str:
+    return SCENARIO_TITLES.get(name, name)
+
+
+def haze_is_over(name: str, sim_now: str | None) -> bool:
+    """True when the haze replay is started after the episode it is meant to show."""
+    return name == "gercek_haze_replay" and bool(sim_now) and sim_now >= HAZE_ONSET
+
+
+def friendly_error(text: str) -> str:
+    """A short Turkish explanation for the errors the control API and the devices return."""
+    text = str(text)
+    low = text.lower()
+    if "outside the physical range" in low:
+        m = re.search(r"(\w+) would become ([^,]+), outside the physical range (\[[^\]]*\])", text)
+        detail = f" ({m[1]} {m[2]} olurdu; izin verilen {m[3]})" if m else ""
+        return (
+            f"Değer fiziksel sınırın dışında{detail}. Sınır dışı bir değeri denemek için "
+            "'Hatalı girdi testi' kutusunu işaretle."
+        )
+    if "duration_h" in low:
+        return "Süre gerekli: bu mod için 'Süre' 0'dan büyük olmalı."
+    if "no train sigma" in low:
+        return "Bu istasyon için sıçramanın büyüklüğü hesaplanamıyor."
+    if "only" in low and "answered" in low or "acks arrived" in low:
+        return "Bazı cihazlar yanıt vermedi (çevrimdışı olabilirler)."
+    if "no ack" in low:
+        return "Sanal cihazlardan yanıt yok: demo (filo) çalışıyor mu?"
+    if "still running" in low:
+        return "Bir senaryo hâlâ sürüyor: bitmesini bekle ya da 'Her şeyi sıfırla'."
+    if "broker not reachable" in low or " 503 " in low:
+        return "MQTT broker'a ulaşılamıyor: komut gönderilemedi."
+    if "unknown station" in low:
+        return "Bilinmeyen istasyon adı."
+    return text if len(text) <= 220 else text[:217] + "..."
 
 
 def device_payload(
@@ -88,11 +157,13 @@ def network_payload(
 def result_text(resp: dict) -> tuple[bool, str]:
     """(ok, one-line message) for a /control/* answer."""
     if "steps_total" in resp:  # /control/scenario/{name} answers with the player status
-        return True, f"Senaryo başladı: {resp['name']} ({resp['steps_total']} adım)"
+        name = resp["name"]
+        return True, f"Senaryo başladı: {scenario_title(name)} [{name}]"
     n = len(resp.get("acks", []))
     if resp.get("ok"):
         return True, f"Onaylandı ({n} ack)"
-    return False, "Reddedildi: " + "; ".join(str(e) for e in resp.get("errors", []) if e)
+    errors = dict.fromkeys(friendly_error(e) for e in resp.get("errors", []) if e)  # no repeats
+    return False, "Reddedildi: " + " ".join(errors)
 
 
 def _yn(v) -> str:
@@ -103,34 +174,48 @@ def _num(v, nd=1) -> str:
     return "—" if v is None or pd.isna(v) else f"{v:.{nd}f}"
 
 
+MODE_SHORT = {
+    "manual": "sabit değer", "offset": "ekleme", "scale": "çarpma", "ramp": "rampa",
+    "perturb": "sensör hatası", "offline": "çevrimdışı", "replay": "kayda dönüş",
+    "mark": "yalnız izleme", "net": "ağ bozulması",
+}  # fmt: skip
+
+
+def _station_label(value) -> str:
+    return ALL_LABEL if value == ALL else str(value)
+
+
 def format_scorecard(rows: list[dict]) -> pd.DataFrame:
     """Scoreboard table; edge off/on of the same scenario sit next to each other."""
     out = []
     for r in rows:
         out.append(
             {
-                "Etiket": r["label"], "İstasyon": r["stations"], "Mod": r["mode"],
+                "Etiket": r["label"], "İstasyon": _station_label(r["stations"]),
+                "Müdahale": MODE_SHORT.get(r["mode"], r["mode"]),
                 "Edge": "açık" if r["edge_filter"] == "on" else "kapalı",
-                "Uyarı verildi": _yn(r.get("warned")), "Aşımla eşleşti": _yn(r.get("matched")),
+                "Uyarı verildi": _yn(r.get("warned")),
                 "Öncül süre (sa)": _num(r.get("lead_time_h")),
-                "MAE h=1 (µg/m³)": _num(r.get("mae_next_6h_h1")),
-                "MAE h=6 (µg/m³)": _num(r.get("mae_next_6h_h6")),
-                "En yüksek h=6 tahmini": _num(r.get("peak_forecast_h6"), 0),
+                "Hata 6 sa (µg/m³)": _num(r.get("mae_next_6h_h6")),
                 "Teslim oranı": _num(r.get("delivery_ratio"), 3),
-                "Tahmin sayısı": r.get("n_forecasts", 0),
             }
         )  # fmt: skip
     df = pd.DataFrame(out)
     return df if df.empty else df.sort_values(["Etiket"]).reset_index(drop=True)
 
 
+def _stamp(ts: str | None) -> str:
+    return (ts or "").replace("T", " ")[:16]
+
+
 def format_active(state: dict, shift=None) -> pd.DataFrame:
     """Active interventions; `shift` maps a timestamp to its display form (identity by default)."""
     shift = shift or (lambda ts: ts)
     rows = [
-        {"İstasyon": i["station"], "Mod": i["mode"], "Değişken": ",".join(i["variables"]),
-         "Başlangıç": (shift(i["start_ts"]) or "").replace("T", " ")[:16],
-         "Bitiş": (shift(i["end_ts"]) or "reset'e kadar").replace("T", " ")[:16],
+        {"İstasyon": _station_label(i["station"]),
+         "Müdahale": MODE_SHORT.get(i["mode"], i["mode"]), "Değişken": ",".join(i["variables"]),
+         "Başlangıç": _stamp(shift(i["start_ts"])),
+         "Bitiş": _stamp(shift(i["end_ts"])) or "sıfırlanana kadar",
          "Etiket": i.get("label") or ""}
         for i in state.get("interventions", [])
     ]  # fmt: skip
@@ -144,7 +229,8 @@ def status_line(state: dict) -> str:
         "yok"
         if not net
         else "; ".join(
-            f"{k}: kayıp %{v.get('loss_rate', 0) * 100:.0f}, gecikme {v.get('delay_ms', 0):.0f} ms"
+            f"{_station_label(k)}: kayıp %{v.get('loss_rate', 0) * 100:.0f}, "
+            f"gecikme {v.get('delay_ms', 0):.0f} ms"
             for k, v in net.items()
         )
     )

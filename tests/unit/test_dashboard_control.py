@@ -33,7 +33,7 @@ def test_zero_duration_means_until_reset_and_blank_label_is_dropped():
 def test_result_text_covers_acks_errors_and_scenario_status():
     assert ctl.result_text({"ok": True, "acks": [{}, {}]}) == (True, "Onaylandı (2 ack)")
     ok, text = ctl.result_text({"ok": False, "errors": ["outside the physical range"]})
-    assert not ok and "outside the physical range" in text
+    assert not ok and "fiziksel sınırın dışında" in text and "Hatalı girdi testi" in text
     ok, text = ctl.result_text({"name": "sensor_takilmasi", "steps_total": 4})
     assert ok and "sensor_takilmasi" in text
 
@@ -52,13 +52,11 @@ def test_scorecard_table_is_readable_and_handles_missing_numbers():
     df = ctl.format_scorecard(rows)
     assert list(df["Etiket"]) == ["stuck-edge-off", "stuck-edge-on"]
     off = df.iloc[0]
-    assert (
-        off["Edge"] == "kapalı"
-        and off["Uyarı verildi"] == "Evet"
-        and off["Aşımla eşleşti"] == "Hayır"
-    )
-    assert off["MAE h=1 (µg/m³)"] == "—" and off["Öncül süre (sa)"] == "2.0"
-    assert df.iloc[1]["MAE h=6 (µg/m³)"] == "11.3"
+    assert off["Edge"] == "kapalı" and off["Uyarı verildi"] == "Evet"
+    assert off["Müdahale"] == "sensör hatası" and off["Teslim oranı"] == "—"
+    assert off["Öncül süre (sa)"] == "2.0"
+    assert df.iloc[1]["Hata 6 sa (µg/m³)"] == "11.3"
+    assert len(df.columns) <= 8  # readable on a projector
     assert ctl.format_scorecard([]).empty
 
 
@@ -74,7 +72,7 @@ def test_status_line_and_active_table():
     assert "7200×" in line
     table = ctl.format_active(state)
     assert (
-        table.iloc[0]["Bitiş"] == "reset'e kadar"
+        table.iloc[0]["Bitiş"] == "sıfırlanana kadar"
         and table.iloc[0]["Başlangıç"] == "2016-06-11 00:00"
     )
     assert ctl.format_active({}).empty

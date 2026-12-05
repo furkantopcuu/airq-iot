@@ -91,7 +91,7 @@ def test_warnings_table_marks_whether_the_exceedance_happened():
              {**base, "made_at_ts": (made + timedelta(hours=50)).isoformat()}]  # fmt: skip
     readings = {"A": [_reading(5, 120.0), _reading(6, 40.0)]}  # targets: hour 5 (high), 6 (low)
     rows = dash.warnings_table(warns, readings)
-    assert [r["Gerçekleşti mi"] for r in rows] == ["evet", "hayır", "bilinmiyor"]
+    assert [r["Gerçekleşti mi"] for r in rows] == ["evet", "hayır", "henüz zamanı gelmedi"]
     assert rows[0]["Eşik (µg/m³)"] == 75.0 and rows[0]["Ufuk (sa)"] == 3
 
 

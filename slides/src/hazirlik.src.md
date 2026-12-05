@@ -244,6 +244,7 @@ ağ koşullarıyla birlikte ölçmeden görünmezdi: çalışmanın üçüncü k
 ## 7. Demo sırasında bilmen gerekenler
 
 - Başlat: `python -m scripts.demo` (broker, edge, ingest, tahmin, filo, API ve pano tek komutta; Ctrl+C hepsini kapatır).
+- Isınma (yaklaşık 1 dakika) bitince demo **duraklar**. Önce "1 · Gerçek haze olayı" senaryosunu çalıştır, sonra **▶ Devam**'a bas. Haze yaklaşık 1 dakika içinde başlar; bu pencere kaçarsa `fullbaslat.ps1` ile yeniden başlat.
 - Planlı akış (yaklaşık 3 dakika), her senaryonun hipotezi önceden yazıldı:
   1. `gercek_haze_replay`: gerçek haze olayında uyarı epizottan **{{nScnHazeLead}} saat önce** gelir.
   2. `sensor_takilmasi`: sensör takılır; edge kapalıyken zarar, açıkken filtre.
