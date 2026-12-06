@@ -24,7 +24,7 @@ from airq.config import config_hash
 from airq.data.clean import clean
 from airq.features.build import FeatureConfig, build_features
 from airq.iot import topics
-from airq.iot.mqtt_client import connect_blocking, disconnect, make_client
+from airq.iot.mqtt_client import connect_blocking, disconnect, guarded, make_client
 from airq.iot.schemas import MEASUREMENTS, Telemetry, WarningMsg
 from airq.models.manifest import git_short_hash, load_model_checked
 from airq.models.quantile import ALPHAS, rearrange, widen
@@ -285,6 +285,7 @@ def run(
     con = db.connect(db_path)
     client = make_client("predictor")
 
+    @guarded
     def on_message(_c, _u, msg):
         if msg.topic.endswith("/status"):
             with contextlib.suppress(ValueError):

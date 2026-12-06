@@ -5,9 +5,16 @@ from __future__ import annotations
 import json
 import math
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 SCHEMA_VERSION = 1
 MEASUREMENTS = ["pm25", "pm10", "so2", "no2", "co", "o3", "temp", "pres", "dewp", "rain", "wspm"]
@@ -17,14 +24,28 @@ WIND_DIRECTIONS = {
 }  # fmt: skip
 
 
+# Names and ids come from the network, so they are limited to a safe alphabet: they become MQTT
+# topic levels, SQLite keys, API path segments and dashboard text.
+StationName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,40}$")]
+DeviceId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")]
+CmdId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")]
+Label = Annotated[str, StringConstraints(max_length=200)]
+SEQ_MAX = 2**53  # far beyond any real run; keeps the value inside SQLite's integer range
+MAX_DURATION_H = (
+    24 * 366 * 10
+)  # ten years of simulated time: "until reset" is None, not a huge number
+MAX_SPEEDUP = 1e9
+MAX_PARAMS_BYTES = 2048
+
+
 class Telemetry(BaseModel):
     """One hourly reading from one station. Missing measurements are sent as null."""
 
     model_config = ConfigDict(extra="forbid")
 
-    device_id: str
-    station: str
-    seq: int
+    device_id: DeviceId
+    station: StationName
+    seq: Annotated[int, Field(ge=0, le=SEQ_MAX)]
     ts: datetime  # simulated time, naive Asia/Shanghai local time
     sent_at: datetime  # wall clock (ms), used for end-to-end latency
     schema_version: Literal[1] = 1
@@ -40,7 +61,7 @@ class Telemetry(BaseModel):
     rain: float | None = None
     wd: str | None = None
     wspm: float | None = None
-    quality_flags: list[str] | None = None  # set by the edge gateway only
+    quality_flags: Annotated[list[str], Field(max_length=16)] | None = None  # edge gateway only
 
     @field_validator("seq")
     @classmethod
@@ -74,9 +95,9 @@ class Telemetry(BaseModel):
 class Heartbeat(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    device_id: str
-    station: str
-    seq: int  # last telemetry seq sent
+    device_id: DeviceId
+    station: StationName
+    seq: Annotated[int, Field(ge=0, le=SEQ_MAX)]  # last telemetry seq sent
     ts: datetime  # simulated time
     sent_at: datetime
     schema_version: Literal[1] = 1
@@ -94,7 +115,7 @@ class WarningMsg(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    station: str
+    station: StationName
     made_at_ts: datetime  # simulated time the forecast was issued
     horizon: int
     threshold: float
@@ -123,16 +144,16 @@ class Command(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    cmd_id: str
+    cmd_id: CmdId
     issued_at: datetime
-    target: str  # station name or "all"
-    variables: list[str] = Field(default_factory=lambda: ["pm25"])
+    target: StationName  # station name or "all"
+    variables: list[str] = Field(default_factory=lambda: ["pm25"], max_length=32)
     mode: Literal["replay", "manual", "offset", "scale", "ramp", "perturb", "offline"]
     params: dict[str, Any] = Field(default_factory=dict)
     duration_h: float | None = None  # None = until `reset` (ramp: the length of the ramp)
     coupled: bool = False  # a PM2.5 change also moves PM10 (train-median PM10/PM2.5 ratio)
     allow_invalid: bool = False  # "faulty input test": values outside the physical range pass
-    label: str | None = None
+    label: Label | None = None
     schema_version: Literal[1] = 1
 
     @field_validator("variables")
@@ -165,9 +186,13 @@ class Command(BaseModel):
                 raise ValueError("a spike needs params.severity (k, in sigma units)")
             if not self.duration_h or self.duration_h <= 0:
                 raise ValueError("mode 'perturb' needs duration_h > 0")
-        if self.duration_h is not None and self.duration_h <= 0:
-            raise ValueError("duration_h must be > 0")
-        for key in ("value", "delta", "factor", "target", "severity"):
+        if self.duration_h is not None and not 0 < self.duration_h <= MAX_DURATION_H:
+            raise ValueError(
+                f"duration_h must be in (0, {MAX_DURATION_H}] (or omitted: until reset)"
+            )
+        if len(json.dumps(p, default=str)) > MAX_PARAMS_BYTES:
+            raise ValueError(f"params are larger than {MAX_PARAMS_BYTES} bytes")
+        for key in ("value", "delta", "factor", "target", "severity", "hold_h"):
             ok = isinstance(p.get(key, 0), (int, float)) and math.isfinite(p.get(key, 0))
             if key in p and not ok:
                 raise ValueError(f"params.{key} must be a finite number")
@@ -186,11 +211,11 @@ class FleetControl(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    cmd_id: str
+    cmd_id: CmdId
     issued_at: datetime
     action: Literal["pause", "resume", "speedup", "jump", "reset"]
-    value: float | str | None = None  # speedup: x; jump: ISO timestamp
-    label: str | None = None
+    value: float | Annotated[str, StringConstraints(max_length=64)] | None = None  # speedup / jump
+    label: Label | None = None
     schema_version: Literal[1] = 1
 
     @model_validator(mode="after")
@@ -199,6 +224,8 @@ class FleetControl(BaseModel):
             isinstance(self.value, (int, float)) and self.value > 0
         ):
             raise ValueError("speedup needs a positive number in `value`")
+        if self.action == "speedup" and not self.value <= MAX_SPEEDUP:  # type: ignore[operator]
+            raise ValueError(f"speedup must be at most {MAX_SPEEDUP:g}")
         if self.action == "jump":
             try:
                 datetime.fromisoformat(str(self.value))
@@ -219,23 +246,23 @@ class NetControl(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    cmd_id: str
+    cmd_id: CmdId
     issued_at: datetime
-    target: str = ALL_TARGET  # station name or "all"
+    target: StationName = ALL_TARGET  # station name or "all"
     loss_rate: float = 0.0
     delay_ms: float = 0.0
     jitter_ms: float = 0.0
     reorder_rate: float = 0.0
     reset: bool = False
-    label: str | None = None
+    label: Label | None = None
     schema_version: Literal[1] = 1
 
     @model_validator(mode="after")
     def _ranges(self) -> NetControl:
         if not 0.0 <= self.loss_rate <= 1.0 or not 0.0 <= self.reorder_rate <= 1.0:
             raise ValueError("loss_rate and reorder_rate must be in [0, 1]")
-        if self.delay_ms < 0 or self.jitter_ms < 0:
-            raise ValueError("delay_ms and jitter_ms must be >= 0")
+        if not (0 <= self.delay_ms <= 600_000 and 0 <= self.jitter_ms <= 600_000):
+            raise ValueError("delay_ms and jitter_ms must be in [0, 600000]")
         return self
 
     def to_json(self) -> str:
@@ -251,10 +278,10 @@ class EdgeControl(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    cmd_id: str
+    cmd_id: CmdId
     issued_at: datetime
     filter: Literal["on", "off"]
-    label: str | None = None
+    label: Label | None = None
     schema_version: Literal[1] = 1
 
     def to_json(self) -> str:
@@ -270,10 +297,10 @@ class Ack(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    cmd_id: str
-    source: str  # who answers: station name, "fleet", "net" or "edge"
+    cmd_id: CmdId
+    source: StationName  # who answers: station name, "fleet", "net" or "edge"
     ok: bool
-    error: str | None = None
+    error: Annotated[str, StringConstraints(max_length=1000)] | None = None
     applied_at_ts: datetime | None = None  # simulated time the command took effect
     schema_version: Literal[1] = 1
 
@@ -287,10 +314,12 @@ class Ack(BaseModel):
 
 def parse_command(payload: str | bytes) -> Command | FleetControl | NetControl | EdgeControl:
     """Dispatch a cmd payload to its model by its distinguishing field (raises ValueError)."""
+    if len(payload) > 64 * 1024:
+        raise ValueError("command payload too large")
     try:
         d = json.loads(payload)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"not JSON: {exc}") from exc
+    except (json.JSONDecodeError, RecursionError) as exc:  # deeply nested input -> RecursionError
+        raise ValueError(f"not JSON: {type(exc).__name__}") from exc
     if not isinstance(d, dict):
         raise ValueError("command must be a JSON object")
     if "mode" in d:

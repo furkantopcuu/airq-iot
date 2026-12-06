@@ -27,6 +27,7 @@ from airq.server.scorecard import intervention_rows, scorecard
 from airq.server.truth import Truth
 
 ACK_TIMEOUT_S = 3.0
+CONTROL_SLOTS = 8  # control calls that may wait for acks at the same time
 DEVICE_MODES_ACTIVE = ("manual", "offset", "scale", "ramp", "perturb", "offline")
 
 
@@ -112,6 +113,7 @@ class ControlHub:
             scenarios_dir or os.environ.get("AIRQ_SCENARIOS", "configs/scenarios")
         )
         self._lock = threading.Lock()
+        self.slots = threading.BoundedSemaphore(CONTROL_SLOTS)  # concurrent control calls
         self.player: ScenarioPlayer | None = None
         self.thread: PlayerThread | None = None
 
@@ -156,9 +158,20 @@ def register(app: FastAPI, hub: ControlHub, get_con) -> None:
     body_t = Annotated[dict[str, Any], Body()]
 
     def send(msg, expect: int = 1) -> dict:
-        ctl = hub.controller()
-        ctl.send(msg)
-        acks = ctl.wait_acks(msg.cmd_id, expect, ACK_TIMEOUT_S)
+        # each call waits for acks (seconds): a few at a time, so a flood cannot starve the API
+        if not hub.slots.acquire(blocking=False):
+            raise HTTPException(429, "too many control requests at once; try again")
+        try:
+            ctl = hub.controller()
+            try:
+                ctl.send(msg)
+            except ValueError as exc:  # e.g. a target that cannot be an MQTT topic level
+                raise HTTPException(422, str(exc)) from exc
+            except RuntimeError as exc:  # the broker connection is down
+                raise HTTPException(503, f"MQTT broker not connected: {exc}") from exc
+            acks = ctl.wait_acks(msg.cmd_id, expect, ACK_TIMEOUT_S)
+        finally:
+            hub.slots.release()
         if not acks:
             raise HTTPException(504, "no ack: is the fleet running with --control?")
         errors = [a.error for a in acks if not a.ok]

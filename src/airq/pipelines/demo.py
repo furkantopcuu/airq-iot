@@ -131,7 +131,7 @@ class Stack:
 
 def api_args(port: int) -> list[str]:
     return ["uvicorn", "airq.server.api:app", "--host", "127.0.0.1", "--port", str(port),
-            "--log-level", "warning"]  # fmt: skip
+            "--log-level", "warning", "--no-server-header"]  # fmt: skip
 
 
 def dashboard_args(port: int) -> list[str]:
@@ -159,7 +159,10 @@ def flow_text(names: list[str]) -> str:
 def ensure_broker(host: str, port: int, stack_cleanup: list) -> str:
     """Use a running broker on host:port, else start one (Mosquitto if installed, else amqtt)."""
     if broker_reachable(host, port):
-        print(f"MQTT broker bulundu: {host}:{port}")
+        print(
+            f"MQTT broker bulundu: {host}:{port} (hazır olan kullanılıyor; kendi ayarları geçerli: "
+            "anonim erişim ve mesaj boyutu sınırı o broker'a bağlı)"
+        )
         return f"{host}:{port}"
     proc = start_broker(host, port, "auto")
     stack_cleanup.append(proc)

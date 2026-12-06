@@ -2,9 +2,31 @@
 
 from __future__ import annotations
 
+import functools
+import logging
 import threading
 
 import paho.mqtt.client as mqtt
+
+log = logging.getLogger("airq.mqtt")
+MAX_PAYLOAD_BYTES = 256 * 1024  # nothing in this system sends a message anywhere near this size
+
+
+def guarded(fn):
+    """Wrap an MQTT callback: an exception inside it must never end the client's network thread.
+
+    paho re-raises callback exceptions in its loop thread, which then stops delivering messages
+    for good. One malformed message would silence the whole component, so drop it and log."""
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except Exception:  # noqa: BLE001 - deliberately broad: see the docstring
+            log.exception("MQTT callback failed; the message was dropped")
+            return None
+
+    return wrapper
 
 
 class ConnectError(RuntimeError):

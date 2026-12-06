@@ -12,4 +12,6 @@ gatherUsageStats = false
 [server]
 address = "127.0.0.1"   # the control panel has no login: never listen on the network
 enableXsrfProtection = true
-enableCORS = false
+# CORS protection ON (Streamlit's default): it makes the server refuse WebSocket connections whose
+# Origin is another site. "enableCORS = false" let any web page the user opens drive the control panel.
+enableCORS = true

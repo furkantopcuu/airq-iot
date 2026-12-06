@@ -12,6 +12,22 @@ import requests
 ZIP_NAME = "beijing_multi_site.zip"
 
 
+MAX_ENTRIES = 10_000
+MAX_UNPACKED_BYTES = 4 * 1024**3  # the real archive unpacks to about 100 MB
+
+
+def safe_extract(zf: zipfile.ZipFile, target: Path) -> None:
+    """extractall with limits: no entry outside `target`, bounded count and unpacked size."""
+    target = target.resolve()
+    infos = zf.infolist()
+    if len(infos) > MAX_ENTRIES or sum(i.file_size for i in infos) > MAX_UNPACKED_BYTES:
+        raise ValueError("archive is too large or has too many entries")
+    for info in infos:
+        if not (target / info.filename).resolve().is_relative_to(target):
+            raise ValueError(f"unsafe path in archive: {info.filename!r}")
+    zf.extractall(target)
+
+
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
@@ -57,13 +73,13 @@ def download_beijing(
     extract_dir = raw_dir / "extracted"
     if force or not extract_dir.exists():
         with zipfile.ZipFile(zip_path) as zf:
-            zf.extractall(extract_dir)
+            safe_extract(zf, extract_dir)
     # the UCI zip may nest another zip; unpack it once
     for inner in extract_dir.rglob("*.zip"):
         target = inner.with_suffix("")
         if not target.exists():
             with zipfile.ZipFile(inner) as zf:
-                zf.extractall(target)
+                safe_extract(zf, target)
     csvs = sorted(extract_dir.rglob("PRSA_Data_*.csv"))
     if not csvs:
         raise FileNotFoundError(f"No PRSA_Data_*.csv found under {extract_dir}")

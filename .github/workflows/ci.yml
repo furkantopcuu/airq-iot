@@ -1,5 +1,7 @@
 name: CI
 on: [push, pull_request]
+permissions:
+  contents: read   # the default token can only read; no job needs more
 jobs:
   test:
     strategy:
@@ -7,8 +9,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.os == 'ubuntu-latest' }}   # Ubuntu is informational, Windows is required
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with: {python-version: "${{ matrix.python }}", cache: pip}
       - run: pip install -r requirements.txt
       - run: pip install -e .
@@ -18,11 +20,11 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with: {python-version: "3.12"}
       - run: pip install -r requirements.txt
-      - run: pip install -e . mypy bandit
+      - run: pip install -e . mypy==2.4.1 bandit==1.9.4
       - run: pre-commit run --all-files   # ruff, formatting, secrets scan, notebook outputs
       - run: mypy                         # the typed core listed in pyproject.toml
       - run: bandit -q -r src scripts -ll # static security analysis, medium severity and up
@@ -30,17 +32,18 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true               # informational: advisories do not block a merge
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with: {python-version: "3.12"}
-      - run: pip install pip-audit
+      - run: pip install pip-audit==2.10.1
       - run: pip-audit -r requirements.txt
+      - run: pip-audit -r constraints.txt   # the exact versions the results were made with
   notebooks:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with: {python-version: "3.12"}
       - if: ${{ hashFiles('notebooks/*.ipynb') != '' }}
         run: pip install -e ".[ml,dev]"
@@ -50,8 +53,8 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with: {python-version: "3.11"}
       - if: ${{ hashFiles('src/airq/iot/broker.py') != '' }}
         run: pip install -r requirements.txt
@@ -63,7 +66,7 @@ jobs:
           sleep 3
           pytest -m broker -rf --tb=short --junitxml=broker-junit.xml
       - if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: broker-junit
           path: broker-junit.xml

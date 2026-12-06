@@ -93,6 +93,58 @@ def _latencies_ms(con: sqlite3.Connection) -> list[float]:
     return out
 
 
+MAX_BODY_BYTES = 64 * 1024  # every legitimate request is a few hundred bytes
+
+
+class BodyLimitMiddleware:
+    """Refuse request bodies over `max_bytes` with 413, also when sent without a Content-Length."""
+
+    def __init__(self, app, max_bytes: int = MAX_BODY_BYTES):
+        self.app, self.max_bytes = app, max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        declared = dict(scope["headers"]).get(b"content-length")
+        started = False
+
+        async def refuse():
+            body = b'{"detail":"request body too large"}'
+            await send({"type": "http.response.start", "status": 413,
+                        "headers": [(b"content-type", b"application/json"),
+                                    (b"content-length", str(len(body)).encode())]})  # fmt: skip
+            await send({"type": "http.response.body", "body": body})
+
+        if declared is not None and declared.isdigit() and int(declared) > self.max_bytes:
+            await refuse()
+            return
+        received = 0
+        refused = False
+
+        async def limited_receive():
+            nonlocal received, refused
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    if not started and not refused:
+                        refused = True
+                        await refuse()  # answer 413 now; FastAPI would turn the error into a 400
+                    return {"type": "http.disconnect"}
+            return message
+
+        async def tracking_send(message):
+            nonlocal started
+            if refused:
+                return  # the 413 is already out: drop whatever the application tries to say
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        await self.app(scope, limited_receive, tracking_send)
+
+
 def create_app(
     db_path: Path | str | None = None,
     reports_dir: Path | str | None = None,
@@ -102,7 +154,16 @@ def create_app(
 ) -> FastAPI:
     """`controller` / `truth` can be injected (tests); by default the control endpoints connect to
     the broker named by AIRQ_BROKER on first use and read the recorded data lazily."""
-    app = FastAPI(title="airq-iot API", version=__version__)
+    # the interactive docs and the schema are for development: off unless AIRQ_API_DOCS=1
+    docs = os.environ.get("AIRQ_API_DOCS") == "1"
+    app = FastAPI(
+        title="airq-iot API",
+        version=__version__,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
+    app.add_middleware(BodyLimitMiddleware)
     # The API and its control endpoints have no login (localhost only, spec 9.7). Two cheap guards
     # keep a web page open in the same browser from driving them: the Host header must be a loopback
     # name (DNS rebinding) and a state-changing request that carries an Origin header must come
@@ -121,7 +182,12 @@ def create_app(
             )
         ):
             return JSONResponse({"detail": "cross-site request refused"}, status_code=403)
-        return await call_next(request)
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Cache-Control", "no-store")
+        return response
 
     paths = {"db": Path(db_path or os.environ.get("AIRQ_DB", "data/airq.db"))}
     paths["reports"] = Path(reports_dir or os.environ.get("AIRQ_REPORTS", "reports"))

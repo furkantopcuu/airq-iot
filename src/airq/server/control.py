@@ -11,7 +11,7 @@ import threading
 import uuid
 
 from airq.iot import topics
-from airq.iot.mqtt_client import connect_blocking, disconnect, make_client
+from airq.iot.mqtt_client import connect_blocking, disconnect, guarded, make_client
 from airq.iot.schemas import (
     ALL_TARGET,
     Ack,
@@ -53,9 +53,17 @@ class Controller:
         connect_blocking(self._client, self.host, self.port)
         self._client.subscribe(topics.CMD_ACK_ALL, qos=topics.CMD_ACK.qos)
 
+        def resubscribe(client, _u, _flags, reason_code, _props) -> None:
+            # after a dropped connection the broker has forgotten the subscription
+            if not getattr(reason_code, "is_failure", False):
+                client.subscribe(topics.CMD_ACK_ALL, qos=topics.CMD_ACK.qos)
+
+        self._client.on_connect = resubscribe
+
     def stop(self) -> None:
         disconnect(self._client)
 
+    @guarded
     def _on_ack(self, _c, _u, msg) -> None:
         try:
             ack = Ack.from_json(msg.payload)

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import queue
 import threading
 from datetime import datetime, timedelta
@@ -15,7 +16,13 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from airq.iot import topics
-from airq.iot.mqtt_client import connect_blocking, disconnect, make_client
+from airq.iot.mqtt_client import (
+    MAX_PAYLOAD_BYTES,
+    connect_blocking,
+    disconnect,
+    guarded,
+    make_client,
+)
 from airq.iot.schemas import (
     MEASUREMENTS,
     Ack,
@@ -28,7 +35,9 @@ from airq.iot.schemas import (
 )
 from airq.server import db
 
+log = logging.getLogger("airq.ingest")
 _STOP = object()
+QUEUE_MAX = 200_000  # a flood is dropped (and counted), never allowed to eat all memory
 
 
 def telemetry_row(msg: Telemetry, received_at: datetime) -> dict:
@@ -51,24 +60,35 @@ class Ingest:
     def __init__(self, db_path: Path | str):
         self.db_path = Path(db_path)
         self.q: queue.Queue = queue.Queue()
-        self.stats = {"received": 0, "invalid": 0, "unique": 0, "duplicates": 0}
+        self.stats = {"received": 0, "invalid": 0, "unique": 0, "duplicates": 0, "errors": 0,
+                      "dropped": 0}  # fmt: skip
         self._thread = threading.Thread(target=self._writer, name="ingest-writer", daemon=True)
         self._client = None
 
     # -- MQTT side ------------------------------------------------------------------------
+    def _enqueue(self, item) -> None:
+        if self.q.qsize() >= QUEUE_MAX:
+            self.stats["dropped"] += 1
+            return
+        self.q.put(item)
+
+    @guarded
     def on_message(self, _client, _userdata, msg) -> None:
         now = datetime.now()
+        if len(msg.payload) > MAX_PAYLOAD_BYTES:
+            self.stats["invalid"] += 1
+            return
         if msg.topic.endswith("/telemetry"):
-            self.q.put(("telemetry", msg.payload, now))
+            self._enqueue(("telemetry", msg.payload, now))
         elif msg.topic.endswith("/status"):
             station = topics.station_from_topic(msg.topic)
-            self.q.put(("status", (station, msg.payload.decode("utf-8", "replace")), now))
+            self._enqueue(("status", (station, msg.payload.decode("utf-8", "replace")[:64]), now))
         elif msg.topic == topics.topic(topics.EDGE_STATS):
-            self.q.put(("edge_stats", msg.payload.decode("utf-8", "replace"), now))
+            self._enqueue(("edge_stats", msg.payload.decode("utf-8", "replace"), now))
         elif msg.topic.startswith("airq/cmd/ack/"):
-            self.q.put(("ack", msg.payload, now))
+            self._enqueue(("ack", msg.payload, now))
         elif msg.topic.startswith("airq/cmd/"):
-            self.q.put(("cmd", msg.payload, now))
+            self._enqueue(("cmd", msg.payload, now))
 
     def start(self, host: str, port: int) -> None:
         self._thread.start()
@@ -117,23 +137,35 @@ class Ingest:
                     kind, payload, now = item
                     if kind == "flush":
                         flushes.append(payload)
-                    elif kind == "telemetry":
-                        self._write_telemetry(con, payload, now)
-                    elif kind == "status":
-                        db.set_device_status(con, payload[0], payload[1], now.isoformat())
-                    elif kind == "edge_stats":
-                        db.add_event(con, now.isoformat(), "edge_stats", payload)
-                    elif kind == "cmd":
-                        self._write_command(con, payload)
-                    elif kind == "ack":
-                        self._write_ack(con, payload)
-                con.commit()
+                        continue
+                    try:  # one poisoned message must never end the only writer thread
+                        self._write_item(con, kind, payload, now)
+                    except Exception:  # noqa: BLE001
+                        self.stats["errors"] += 1
+                        log.exception("dropped an unprocessable %s message", kind)
+                try:
+                    con.commit()
+                except Exception:  # noqa: BLE001
+                    log.exception("commit failed; the batch is lost")
+                    con.rollback()
                 for ev in flushes:
                     ev.set()
                 if stop:
                     return
         finally:
             con.close()
+
+    def _write_item(self, con, kind: str, payload, now: datetime) -> None:
+        if kind == "telemetry":
+            self._write_telemetry(con, payload, now)
+        elif kind == "status":
+            db.set_device_status(con, payload[0], payload[1], now.isoformat())
+        elif kind == "edge_stats":
+            db.add_event(con, now.isoformat(), "edge_stats", payload)
+        elif kind == "cmd":
+            self._write_command(con, payload)
+        elif kind == "ack":
+            self._write_ack(con, payload)
 
     def _write_command(self, con, payload: bytes) -> None:
         """Log every command in `interventions` (spec 9.3). Unparseable payloads are ignored."""
@@ -182,12 +214,15 @@ class Ingest:
         dur = params.get("duration_h")
         if dur is None:
             return
-        hours = dur
-        if row["mode"] == "ramp":  # a ramp holds its value until reset unless hold_h is given
-            if params.get("hold_h") is None:
-                return
-            hours = dur + params["hold_h"]
-        end = datetime.fromisoformat(row["start_ts"]) + timedelta(hours=hours)
+        try:  # untrusted numbers and dates: an out-of-range value leaves end_ts open, nothing more
+            hours = float(dur)
+            if row["mode"] == "ramp":  # a ramp holds its value until reset unless hold_h is given
+                if params.get("hold_h") is None:
+                    return
+                hours += float(params["hold_h"])
+            end = datetime.fromisoformat(row["start_ts"]) + timedelta(hours=hours)
+        except (TypeError, ValueError, OverflowError):
+            return
         con.execute("UPDATE interventions SET end_ts=? WHERE cmd_id=?", (end.isoformat(), cmd_id))
 
     def _write_telemetry(self, con, payload: bytes, now: datetime) -> None:

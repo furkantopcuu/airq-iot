@@ -57,7 +57,9 @@ def safe_unzip(archive: Path, target: Path) -> list[str]:
     with zipfile.ZipFile(archive) as z:
         for info in z.infolist():
             dest = (target / info.filename).resolve()
-            if not str(dest).startswith(str(target)):
+            if not dest.is_relative_to(
+                target
+            ):  # not startswith: "/x/models-evil" starts with "/x/models"
                 raise ValueError(f"unsafe path in archive: {info.filename!r}")
             if info.is_dir():
                 continue

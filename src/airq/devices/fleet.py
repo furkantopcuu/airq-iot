@@ -19,7 +19,7 @@ from airq.devices.netem import DelayedRunner, NetEm, NetParams
 from airq.devices.virtual_sensor import VirtualSensor
 from airq.env import resolve_paths
 from airq.iot import topics
-from airq.iot.mqtt_client import connect_blocking, disconnect, make_client
+from airq.iot.mqtt_client import connect_blocking, disconnect, guarded, make_client
 from airq.iot.schemas import ALL_TARGET, MEASUREMENTS, Ack, FleetControl, NetControl, parse_command
 from airq.perturb.inject import robust_sigma
 
@@ -217,6 +217,7 @@ def run_fleet(
 def _start_controller(ctl: FleetController, host: str, port: int):
     client = make_client("fleet-controller")
 
+    @guarded
     def on_message(c, _u, msg):
         out = ctl.handle(msg.payload)
         if out is not None:

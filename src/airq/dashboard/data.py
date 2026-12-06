@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import html
+import re
 from datetime import datetime, timedelta
+from urllib.parse import quote
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -235,7 +237,7 @@ def status_messages(
             )
         )
     if cards and 0 < online < len(cards):
-        names = ", ".join(str(c.get("station", "?")) for c in cards if not c["online"])
+        names = ", ".join(md_escape(c.get("station", "?")) for c in cards if not c["online"])
         out.append(("info", f"{len(cards) - online} cihaz çevrimdışı: {names}."))
     network = state.get("network") or {}
     if network:
@@ -262,6 +264,30 @@ def status_messages(
         pace = f" Hız {speed:g}× ({what})." if speed else ""
         out.append(("success", f"Çalışıyor: {online} / {len(cards)} cihaz çevrimiçi.{pace}"))
     return out
+
+
+_STATION_OK = re.compile(r"^[A-Za-z0-9_-]{1,40}$")  # the same rule the devices' schema enforces
+
+
+def valid_station(name: object) -> bool:
+    """False for names that no device of this system can have (hostile or corrupted rows)."""
+    return isinstance(name, str) and _STATION_OK.match(name) is not None
+
+
+_MD_SPECIAL = "\\`*_{}[]()<>#+-.!|~$"
+
+
+def md_escape(text: object) -> str:
+    """Text that Streamlit shows literally.
+
+    Station names and error messages come from the network and must not turn into links, images
+    or formatting (st.error and st.info render Markdown)."""
+    return "".join("\\" + ch if ch in _MD_SPECIAL else ch for ch in str(text))
+
+
+def seg(value: object) -> str:
+    """One URL path segment: a station name must not add path levels or a query string."""
+    return quote(str(value), safe="")
 
 
 def _dt(s: str) -> datetime:

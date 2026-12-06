@@ -38,7 +38,10 @@ def mosquitto_path() -> str | None:
 
 
 def mosquitto_conf_text(host: str, port: int) -> str:
-    return f"listener {port} {host}\nallow_anonymous true\npersistence false\nlog_type error\n"
+    return (
+        f"listener {port} {host}\nallow_anonymous true\npersistence false\nlog_type error\n"
+        "message_size_limit 262144\n"  # 256 KB: no message of this system is anywhere near it
+    )
 
 
 def broker_reachable(host: str, port: int, timeout_s: float = 1.0) -> bool:

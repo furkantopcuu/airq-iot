@@ -10,7 +10,7 @@ import pandas as pd
 
 from airq.devices.modes import HOUR, InterventionSet
 from airq.iot import topics
-from airq.iot.mqtt_client import connect_blocking, disconnect, make_client
+from airq.iot.mqtt_client import connect_blocking, disconnect, guarded, make_client
 from airq.iot.schemas import (
     ALL_TARGET,
     MEASUREMENTS,
@@ -167,6 +167,7 @@ class VirtualSensor:
             applied_at_ts=nxt if error is None else None,
         )  # fmt: skip
 
+    @guarded
     def _on_message(self, client, _userdata, msg) -> None:
         ack = self.handle_command(msg.payload)
         if ack is not None:

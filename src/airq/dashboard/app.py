@@ -52,7 +52,7 @@ try:
     api.get("/health")
     st.sidebar.success(f"API bağlı: {api.base_url}")
 except ApiError as exc:
-    st.sidebar.error(str(exc))
+    st.sidebar.error(dash.md_escape(exc))
 
 
 show_today = st.sidebar.checkbox(
@@ -98,7 +98,12 @@ def load_cards() -> list[dict]:
     cards = []
     left = warmup_left()
     for info in api.get("/stations"):
-        rows = api.get(f"/forecast/{info['station']}", hours=6)
+        if not dash.valid_station(info["station"]):
+            continue  # a name that cannot come from our devices (see dash.valid_station)
+        try:
+            rows = api.get(f"/forecast/{dash.seg(info['station'])}", hours=6)
+        except ApiError:
+            rows = []
         cards.append(dash.station_card(info, rows, left))
     return cards
 
@@ -120,8 +125,8 @@ STATION_CHART_HELP = (
 
 
 def station_chart(station: str, hours: int) -> None:
-    readings = api.get(f"/readings/{station}", hours=hours)
-    forecast = api.get(f"/forecast/{station}", hours=hours)
+    readings = api.get(f"/readings/{dash.seg(station)}", hours=hours)
+    forecast = api.get(f"/forecast/{dash.seg(station)}", hours=hours)
     warns = api.get("/warnings", station=station)
     last = readings[-1]["ts"] if readings else None
     if last:
@@ -169,7 +174,7 @@ def scenario_section() -> None:
     try:
         scenarios = api.get("/control/scenarios")
     except ApiError as exc:
-        st.error(str(exc))
+        st.error(dash.md_escape(exc))
         return
     if not scenarios:
         return
@@ -349,7 +354,7 @@ def control_panel(names: list[str]) -> None:
         send("/control/reset")
     if "ctl_result" in st.session_state:
         ok, text = st.session_state["ctl_result"]
-        (result.success if ok else result.error)(text)
+        (result.success if ok else result.error)(dash.md_escape(text))
 
 
 def active_and_scorecard() -> None:
@@ -358,7 +363,7 @@ def active_and_scorecard() -> None:
         state = api.get("/control/active")
         board = api.get("/control/scorecard")
     except ApiError as exc:
-        st.error(str(exc))
+        st.error(dash.md_escape(exc))
         return
     st.caption(ctl.status_line(state))
     scenario = state.get("scenario")
@@ -414,7 +419,7 @@ def page_live() -> None:
     try:
         names = [i["station"] for i in api.get("/stations")]
     except ApiError as exc:
-        st.error(str(exc))
+        st.error(dash.md_escape(exc))
         return
     with st.expander("Bu ekranı nasıl okurum?"):
         st.markdown(HOW_TO_READ)
@@ -426,7 +431,7 @@ def page_live() -> None:
         try:
             cards = load_cards()
         except ApiError as exc:
-            st.error(str(exc))
+            st.error(dash.md_escape(exc))
             return
         state = fleet_state()
         for level, text in dash.status_messages(cards, state, warmup_left()):
@@ -488,7 +493,9 @@ def page_station() -> None:
     def body():
         station_chart(station, hours)
         st.caption(STATION_CHART_HELP)
-        rows = dash.shift_rows(api.get(f"/readings/{station}", hours=12), ("ts",), offset())
+        rows = dash.shift_rows(
+            api.get(f"/readings/{dash.seg(station)}", hours=12), ("ts",), offset()
+        )
         st.subheader("Son ölçümler")
         st.dataframe(pd.DataFrame(rows).iloc[::-1], use_container_width=True, hide_index=True)
 
@@ -516,7 +523,7 @@ def page_warnings() -> None:
             span = datetime.fromisoformat(now) - datetime.fromisoformat(first)
             hours = min(24 * 365, max(24, int(span.total_seconds() // 3600) + 25))
         stations = {w["station"] for w in warns}
-        readings = {s: api.get(f"/readings/{s}", hours=hours) for s in stations}
+        readings = {s: api.get(f"/readings/{dash.seg(s)}", hours=hours) for s in stations}
         rows = sorted(dash.warnings_table(warns, readings), key=lambda r: r["Uyarı zamanı"],
                       reverse=True)  # fmt: skip
         known = [r for r in rows if r["Gerçekleşti mi"] in ("evet", "hayır")]
@@ -574,4 +581,4 @@ try:
         "Uyarılar": page_warnings, "Sistem": page_system, "Deney sonuçları": page_results,
     }[page]()  # fmt: skip
 except ApiError as exc:
-    st.error(str(exc))
+    st.error(dash.md_escape(exc))

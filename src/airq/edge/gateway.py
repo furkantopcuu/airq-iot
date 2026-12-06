@@ -23,10 +23,11 @@ from airq.edge.quality import (
     value_is_untrustworthy,
 )
 from airq.iot import topics
-from airq.iot.mqtt_client import connect_blocking, disconnect, make_client
+from airq.iot.mqtt_client import connect_blocking, disconnect, guarded, make_client
 from airq.iot.schemas import Ack, EdgeControl, Telemetry, parse_command
 
 log = logging.getLogger("airq.edge")
+MAX_STATIONS = 200  # the network has 12; anything beyond this is not a station of ours
 SEQ_GAP = "seq_gap"
 DUPLICATE = "duplicate"
 RECENT_SEQS = 512
@@ -87,6 +88,9 @@ class EdgeGateway:
                 c.invalid += 1
                 log.warning("invalid telemetry dropped: %s", str(exc).splitlines()[0])
                 return None
+            if msg.station not in self._states and len(self._states) >= MAX_STATIONS:
+                c.invalid += 1  # a flood of invented stations must not grow the memory without end
+                return None
             st = self._states.setdefault(msg.station, _StationState(self.params))
             flags: list[str] = []
             duplicate = msg.seq in st.recent
@@ -144,6 +148,7 @@ def run(
 
     cmd_topic = topics.topic(topics.CMD_EDGE)
 
+    @guarded
     def on_message(c, _u, msg):
         if msg.topic == cmd_topic:
             ack = gw.handle_control(msg.payload)
