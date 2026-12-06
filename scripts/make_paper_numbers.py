@@ -137,6 +137,18 @@ def dataset(cfg: dict) -> None:
     df = table(f)
     put("nDataStations", float((df.station != "ALL").sum()), ".0f", "reports/tables/dataset_summary.csv",
         "station != ALL", "station", "derived: count")  # fmt: skip
+    for var, word in (
+        ("pm25", "PmTwoFive"), ("pm10", "PmTen"), ("so2", "SoTwo"), ("no2", "NoTwo"), ("co", "Co"),
+        ("o3", "OThree"), ("temp", "Temp"), ("pres", "Pres"), ("dewp", "Dewp"), ("rain", "Rain"),
+        ("wspm", "Wspm"),
+    ):  # fmt: skip
+        cell(f"nMiss{word}", "dataset_columns", "missing_pct", ".1f", variable=var)
+    for group, word in (
+        ("total", "Total"), ("pm25_lags", "Lags"), ("copoll_lags", "Copoll"),
+        ("rolling", "Rolling"), ("meteo", "Meteo"), ("calendar", "Calendar"),
+        ("quality", "Quality"), ("neighbors", "Neighbors"),
+    ):  # fmt: skip
+        cell(f"nFeat{word}", "feature_groups", "n_features", ".0f", group=group)
     for part in ("train", "val", "test"):
         for i, end in enumerate(("Start", "End")):
             v = cfg["split"][part][i][:7]

@@ -1,0 +1,10 @@
+group,n_features
+pm25_lags,10
+copoll_lags,20
+rolling,18
+meteo,24
+calendar,7
+quality,11
+neighbors,11
+station,1
+total,102

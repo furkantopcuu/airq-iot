@@ -380,6 +380,488 @@ def figure(s: Slide, path: Path, x, y, w, h, alt: str, caption: str | None = Non
         s.text(x + 0.2, y + h - 0.36, w - 0.4, 0.26, P(caption, 11, MUTED, italic=True, after=0))
 
 
+# ---------------------------------------------------------------- the "whole project" slides
+# (dataset, MQTT topics, a measurement's journey, model inputs, warning rule, demo, command path)
+
+
+def flow(s: Slide, y: float, h: float, items: list[tuple[str, str, str]], size: float = 13) -> None:
+    """A left-to-right row of cards joined by arrows: (head, body, colour)."""
+    n = len(items)
+    gap = 0.3
+    bw = (W - 2 * MARGIN - gap * (n - 1)) / n
+    for i, (head, body, col) in enumerate(items):
+        x = MARGIN + i * (bw + gap)
+        card(s, x, y, bw, h)
+        chip(s, x + 0.12, y + 0.12, head, col, w=min(bw - 0.24, 0.3 + 0.105 * len(head)), h=0.3)
+        s.text(x + 0.12, y + 0.5, bw - 0.24, h - 0.58, P(body, size, TEXT, after=0))
+        if i < n - 1:
+            s.text(
+                x + bw, y + h / 2 - 0.2, gap, 0.4, P("›", 22, MUTED, True, align="c", after=0), "m"
+            )
+
+
+def slide_dataset() -> Slide:
+    s = frame(
+        "3a",
+        "Veri seti: {{nDataStations}} istasyon, 4 yıl, saatlik; her satır bir istasyonun bir saati ({{nDataRows}} satır)",
+    )
+    hdr = ["Sütun", "Birim", "Ne ölçer", "Eksik", "Projede rolü"]
+    rows = [
+        ["**PM2.5**", "µg/m³", "İnce partikül", "{{nMissPmTwoFive}} %", "**hedef** ve geçmişi"],
+        ["PM10", "µg/m³", "Kaba partikül", "{{nMissPmTen}} %", "girdi (yalnızca ≤ t)"],
+        ["SO₂", "µg/m³", "Kükürt dioksit", "{{nMissSoTwo}} %", "girdi"],
+        ["NO₂", "µg/m³", "Azot dioksit", "{{nMissNoTwo}} %", "girdi"],
+        ["CO", "µg/m³", "Karbon monoksit", "{{nMissCo}} %", "girdi"],
+        ["O₃", "µg/m³", "Ozon", "{{nMissOThree}} %", "girdi"],
+        ["TEMP", "°C", "Sıcaklık", "{{nMissTemp}} %", "meteoroloji girdisi"],
+        ["PRES", "hPa", "Basınç", "{{nMissPres}} %", "meteoroloji girdisi"],
+        ["DEWP", "°C", "Çiy noktası (nem)", "{{nMissDewp}} %", "meteoroloji girdisi"],
+        ["RAIN", "mm", "Yağış", "{{nMissRain}} %", "meteoroloji girdisi"],
+        ["WSPM", "m/s", "Rüzgâr hızı", "{{nMissWspm}} %", "meteoroloji girdisi"],
+        ["wd", "16 yön", "Rüzgâr yönü", "—", "sin ve cos olarak"],
+    ]
+    s.table(MARGIN, 1.62, [1.05, 0.95, 2.35, 0.95, 2.45], [hdr, *rows], size=12)
+    x = 9.55
+    stat(
+        s,
+        x,
+        1.62,
+        3.18,
+        1.2,
+        "{{nDataRows}}",
+        "satır: {{nDataStations}} istasyon × {{nDataHours}} saat",
+        BLUE,
+        30,
+    )
+    stat(
+        s,
+        x,
+        2.95,
+        3.18,
+        1.2,
+        "{{nDataMissingPct}} %",
+        "PM2.5 eksik; diğer sütunlar tabloda",
+        AMBER_DK,
+        30,
+    )
+    s.text(
+        x,
+        4.3,
+        3.18,
+        0.95,
+        P(
+            "Her satır ayrıca zaman damgası (yıl, ay, gün, saat) ve istasyon adı taşır. Kaynak: UCI #501 [R8d][R8]",
+            12,
+            MUTED,
+            after=0,
+        ),
+    )
+    why_box(
+        s,
+        x,
+        5.3,
+        3.18,
+        1.62,
+        "Fiziksel sensörümüz yok; gerçek ölçüm, 12 istasyon (komşu ablasyonu) ve gerçek haze olayları var. Sentetik veri bunları taşımaz.",
+        12,
+    )
+    return s
+
+
+def slide_topics() -> Slide:
+    s = frame("5a", "MQTT konu ağacı: her mesajın kendi konusu, güvence düzeyi ve sahibi var")
+    hdr = ["Konu", "Yayınlayan", "Abone", "QoS", "Retained", "İçerik"]
+    rows = [
+        ["`airq/raw/{istasyon}/telemetry`", "cihaz", "edge", "1", "hayır", "ham ölçüm (JSON)"],
+        [
+            "`airq/edge/{istasyon}/telemetry`",
+            "edge",
+            "ingest, tahminci",
+            "1",
+            "hayır",
+            "doğrulanmış ölçüm + kalite bayrakları",
+        ],
+        [
+            "`airq/{istasyon}/status`",
+            "cihaz (LWT)",
+            "ingest, tahminci",
+            "1",
+            "**evet**",
+            "online / offline",
+        ],
+        [
+            "`airq/{istasyon}/heartbeat`",
+            "cihaz",
+            "izleyen yok",
+            "0",
+            "hayır",
+            "“yaşıyorum” (kopmayı LWT bildirir)",
+        ],
+        [
+            "`airq/warnings/{istasyon}`",
+            "tahminci",
+            "dış abone",
+            "1",
+            "hayır",
+            "uyarı: ufuk, eşik, tahmin, δ",
+        ],
+        [
+            "`airq/cmd/{hedef}`",
+            "kontrol (API)",
+            "cihaz, filo, edge",
+            "1",
+            "hayır",
+            "senaryo komutu",
+        ],
+        [
+            "`airq/cmd/ack/{hedef}`",
+            "cihaz, filo, edge",
+            "API, ingest",
+            "1",
+            "hayır",
+            "komutun onayı",
+        ],
+        ["`airq/edge/stats`", "edge", "ingest", "0", "hayır", "süzme istatistiği"],
+    ]
+    s.table(MARGIN, 1.6, [3.45, 1.75, 1.95, 0.6, 1.0, 3.38], [hdr, *rows], size=12)
+    why_box(
+        s,
+        MARGIN,
+        5.6,
+        W - 2 * MARGIN,
+        1.3,
+        "QoS ve retained her konu için tek dosyada tanımlı. Durum mesajı retained: yeni abone son durumu hemen görür. Her bileşen kendi MQTT kullanıcısıyla girer ve yalnızca kendi konularına yazıp okuyabilir (6 rol).",
+        14,
+    )
+    return s
+
+
+def slide_journey() -> Slide:
+    s = frame("5b", "Bir ölçümün yolculuğu: cihazdan panodaki uyarıya, 6 durak")
+    card(s, MARGIN, 1.6, 5.15, 3.05)
+    s.text(
+        MARGIN + 0.18,
+        1.7,
+        4.8,
+        0.3,
+        P("Cihazın yayınladığı mesaj (biçim örneği)", 13, INK, True, after=0),
+    )
+    js = (
+        '{"device_id": "dev-Dongsi", "station": "Dongsi",\n'
+        ' "seq": 18, "schema_version": 1,\n'
+        ' "ts": "2016-12-20T08:00:00",\n'
+        ' "sent_at": "2026-12-06T22:08:11.512",\n'
+        ' "pm25": 325.0, "pm10": 371.0, "so2": 13.0,\n'
+        ' "no2": 99.0, "co": 7600.0, "o3": 2.0,\n'
+        ' "temp": -3.2, "pres": 1025.0, "dewp": -3.7,\n'
+        ' "rain": 0.0, "wd": "E", "wspm": 1.0}'
+    )
+    s.text(
+        MARGIN + 0.18,
+        2.05,
+        4.85,
+        2.0,
+        [P(line, 12, TEXT, font=MONO, after=0) for line in js.split("\n")],
+    )
+    s.text(
+        MARGIN + 0.18,
+        4.1,
+        4.85,
+        0.5,
+        P(
+            "Ölçümler gerçek bir satırdan; `seq` ve `sent_at` örnektir.",
+            11,
+            MUTED,
+            italic=True,
+            after=0,
+        ),
+    )
+    stat(
+        s,
+        MARGIN,
+        4.8,
+        5.15,
+        1.0,
+        "{{nLatDbMedian}} ms",
+        "cihazdan veritabanına medyan gecikme",
+        TEAL_DK,
+        28,
+        lsize=12,
+    )
+    steps = [
+        (
+            "Cihaz",
+            "Satırı JSON yapar; `seq` ve `sent_at` ekler; `airq/raw/...`'a QoS 1 ile yayınlar",
+            BLUE,
+        ),
+        (
+            "Edge",
+            "5 kuralla denetler; bozuk değer `null` olur, `quality_flags` eklenir; `airq/edge/...`",
+            TEAL_DK,
+        ),
+        ("Ingest", "`(istasyon, ts)` anahtarıyla SQLite'a yazar; tekrar satır eklemez", RED),
+        (
+            "Tahminci",
+            "Komşuların aynı saat ölçümünü en çok 500 ms bekler; `build_features` ile 1/6/24 saat tahmin eder",
+            PURPLE,
+        ),
+        (
+            "Uyarı",
+            "Tahmin > eşik − δ ise uyarı üretir, kaydeder, `airq/warnings/...`'e yayınlar",
+            AMBER_DK,
+        ),
+        ("API ve pano", "Pano yalnızca API'den okur; kartta tahmin ve UYARI rozeti görünür", INK2),
+    ]
+    for i, (head, body, col) in enumerate(steps):
+        y = 1.6 + i * 0.7
+        card(s, 6.0, y, 6.73, 0.62)
+        s.rect(6.12, y + 0.1, 0.42, 0.42, fill=col, oval=True)
+        s.text(
+            6.12, y + 0.1, 0.42, 0.42, P(str(i + 1), 14, "FFFFFF", True, align="c", after=0), "m"
+        )
+        s.text(6.65, y + 0.03, 1.3, 0.56, P(head, 13, INK, True, after=0), "m")
+        s.text(7.9, y + 0.03, 4.75, 0.56, P(body, 12, TEXT, after=0), "m")
+    why_box(
+        s,
+        MARGIN,
+        5.95,
+        W - 2 * MARGIN,
+        1.0,
+        "Her durak ayrı süreç ve MQTT ile bağlı: biri çökerse diğerleri sürer; mesaj kaybolmaz (QoS 1), tekrar zararsız (idempotent kayıt).",
+        13,
+    )
+    return s
+
+
+def slide_model() -> Slide:
+    s = frame(
+        "6b",
+        "Tahmin modeli: {{nFeatTotal}} girdi, 3 ufuk (1, 6, 24 saat), her ufuk için ayrı LightGBM",
+    )
+    hdr = ["Girdi grubu", "Adet", "İçeriği"]
+    rows = [
+        [
+            "PM2.5 geçmişi",
+            "{{nFeatLags}}",
+            "0, 1, 2, 3, 6, 12, 24, 48, 72, 168 saat önceki değerler",
+        ],
+        ["Diğer kirleticiler", "{{nFeatCopoll}}", "PM10, NO₂, CO, O₃, SO₂; 0, 1, 3, 24 saat önce"],
+        [
+            "Kayan pencere",
+            "{{nFeatRolling}}",
+            "son 3, 6, 24, 72 saatin ortalama, std, min, maks; değişim",
+        ],
+        ["Meteoroloji", "{{nFeatMeteo}}", "sıcaklık, basınç, nem, yağış, rüzgâr; gecikmeli"],
+        ["Takvim", "{{nFeatCalendar}}", "saat, hafta günü, ay (sin/cos), hafta sonu"],
+        ["Veri kalitesi", "{{nFeatQuality}}", "“bu değer eksikti” bayrakları"],
+        [
+            "Komşu istasyonlar",
+            "{{nFeatNeighbors}}",
+            "diğer 11 istasyonun PM2.5 ortalaması, medyanı, min, maks, eğimi",
+        ],
+        ["İstasyon kimliği", "1", "kategorik"],
+    ]
+    s.table(MARGIN, 1.6, [2.3, 0.75, 5.1], [hdr, *rows], size=12)
+    x = 9.0
+    cards = [
+        ("Çıkış", "t+1, t+6, t+24 saat sonrasının PM2.5 değeri (µg/m³)", BLUE),
+        (
+            "Model",
+            "LightGBM: öğrenme hızı 0,05, 63 yaprak, erken durdurma; Optuna ile {{nOptunaTrials}} deneme",
+            TEAL_DK,
+        ),
+        (
+            "Karşılaştırma",
+            "persistence (ŷ = PM2.5(t)), tek istasyon LightGBM, komşulu LightGBM",
+            PURPLE,
+        ),
+        ("Belirsizlik", "q10, q50 ve q90 kuantil modelleri (RQ4)", AMBER_DK),
+    ]
+    for i, (head, body, col) in enumerate(cards):
+        y = 1.6 + i * 1.02
+        card(s, x, y, 3.73, 0.94)
+        chip(s, x + 0.12, y + 0.1, head, col, w=min(3.4, 0.3 + 0.105 * len(head)), h=0.28)
+        s.text(x + 0.12, y + 0.42, 3.5, 0.5, P(body, 12, TEXT, after=0))
+    why_box(
+        s,
+        MARGIN,
+        5.85,
+        W - 2 * MARGIN,
+        1.1,
+        "Özellikler tek fonksiyonda (`build_features`); eğitimde ve canlı sistemde aynı kod çalışır (parite testi). Hiçbir girdi t anından sonrasına bakmaz: sızıntı yok.",
+        13,
+    )
+    return s
+
+
+def slide_warning() -> Slide:
+    s = frame(
+        "6c", "Erken uyarı kuralı: tahmin eşiğin δ altına inince uyar; δ'yı doğrulama verisi seçer"
+    )
+    flow(
+        s,
+        1.6,
+        1.25,
+        [
+            ("1 · Tahmin", "ŷ(t+h) her saat, h = 1, 6, 24", BLUE),
+            ("2 · Kural", "ŷ > eşik − δ ise uyar (eşik 75 ve 150 µg/m³)", TEAL_DK),
+            ("3 · Uyarı", "kaydedilir ve yayınlanır; {{nCooldownH}} saat soğuma", RED),
+        ],
+        16,
+    )
+    blocks = [
+        (
+            "δ nasıl seçilir",
+            "0, 5, 10, 15, 20, 30, 40 ızgarasından doğrulamada F2'yi en yükseği yapan; test'e bakılmaz",
+        ),
+        (
+            "Neden F2 (β = {{nBeta}})",
+            "Olay kaçırmak (sağlık riski) yanlış alarmdan pahalı; F2 duyarlılığa ağırlık verir",
+        ),
+        (
+            "Neyi olay sayarız",
+            "Haze: en az {{nHazeMinStations}} istasyonda 150 µg/m³ üstü, en az {{nHazeMinHours}} saat; test yılında {{nEventsHaze}} epizot",
+        ),
+        (
+            "Belirsizlik",
+            "q90 tabanlı uyarı duyarlılığı artırır, yanlış alarmı da artırır (RQ4); hedef kapsama {{nTargetCoverage}}",
+        ),
+    ]
+    for i, (head, body) in enumerate(blocks):
+        x = MARGIN + (i % 2) * 6.15
+        y = 3.05 + (i // 2) * 1.35
+        card(s, x, y, 5.98, 1.25)
+        s.text(x + 0.2, y + 0.1, 5.6, 0.3, P(head, 14, INK, True, after=0))
+        s.text(x + 0.2, y + 0.45, 5.6, 0.78, P(body, 14, TEXT, after=0))
+    why_box(
+        s,
+        MARGIN,
+        5.85,
+        W - 2 * MARGIN,
+        1.1,
+        "δ payı, modelin tepeleri küçük tahmin etmesini telafi eder; yalnızca doğrulamada seçilir. Demoda uyarı gerçek haze'den {{nScnHazeLead}} saat önce çıkar.",
+        13,
+    )
+    return s
+
+
+def slide_demo_arch() -> Slide:
+    s = frame(
+        "7a", "Demo nasıl çalışıyor: tek komutla 7 süreç; veriyi MQTT taşır, pano API'den okur"
+    )
+    procs = [
+        ("1 · Broker", "Mosquitto; 6 rol, konu başına izin", INK2),
+        ("2 · Filo", "12 sanal cihaz, gerçek kaydı oynatır", BLUE),
+        ("3 · Edge", "5 kuralla veri kalitesi", TEAL_DK),
+        ("4 · Ingest", "SQLite'a idempotent kayıt", RED),
+        ("5 · Tahminci", "1/6/24 saat tahmin ve uyarı", PURPLE),
+        ("6 · API", "FastAPI; okuma serbest, komut anahtarlı", AMBER_DK),
+        ("7 · Pano", "Streamlit; yalnızca API'den okur", INK2),
+    ]
+    for i, (head, body, col) in enumerate(procs):
+        col_i, row_i = (i % 4, i // 4)
+        bw = (W - 2 * MARGIN - 3 * 0.2) / 4
+        x = MARGIN + col_i * (bw + 0.2)
+        y = 1.6 + row_i * 1.45
+        card(s, x, y, bw, 1.3)
+        chip(s, x + 0.15, y + 0.14, head, col, w=min(bw - 0.3, 0.3 + 0.115 * len(head)), h=0.32)
+        s.text(x + 0.15, y + 0.58, bw - 0.3, 0.68, P(body, 13, TEXT, after=0))
+    bx = MARGIN + 3 * ((W - 2 * MARGIN - 0.6) / 4 + 0.2)
+    bw = (W - 2 * MARGIN - 0.6) / 4
+    card(s, bx, 1.6 + 1.45, bw, 1.3, fill=AMBER_BG, line="F2D9A0")
+    s.text(
+        bx + 0.15,
+        1.6 + 1.45 + 0.12,
+        bw - 0.3,
+        1.1,
+        [
+            P("Başlatma", 12, AMBER_DK, True, after=2),
+            P(
+                "`fullbaslat.ps1`: ortamı kurar, veriyi ve modeli indirir, hepsini açar",
+                12,
+                TEXT,
+                after=0,
+            ),
+        ],
+    )
+    s.text(
+        MARGIN,
+        4.6,
+        W - 2 * MARGIN,
+        1.2,
+        [
+            P(
+                "**Veri:** Aralık 2016'dan test yılının sonuna kadar gerçek kayıt, saniyede bir saat hızıyla (3600×); sonunda başa sarar",
+                14,
+                bullet=True,
+            ),
+            P(
+                "**Isınma:** tahmin için geçmiş gerekir; yaklaşık 1 dakika sonra demo duraklar; Devam ya da Planlı akışı başlat düğmesi",
+                14,
+                bullet=True,
+            ),
+            P(
+                "**Pano:** 12 istasyon kartı (ölçüm, tahmin, uyarı rozeti), ağ görünümü, uyarılar, sistem sağlığı, Senaryo Kontrol",
+                14,
+                bullet=True,
+                after=0,
+            ),
+        ],
+    )
+    why_box(
+        s,
+        MARGIN,
+        5.85,
+        W - 2 * MARGIN,
+        1.1,
+        "Fiziksel sensörümüz yok ama gerçek haze kayıtları var: ölçümleri sanal cihazlarla aynı protokolle yeniden oynatırız. Süreçler ayrı olduğu için gerçek dağıtımdaki gibi davranır.",
+        13,
+    )
+    return s
+
+
+def slide_command() -> Slide:
+    s = frame(
+        "7b",
+        "Senaryo Kontrol: komut da MQTT'den geçer; cihaz uygular, ack ile yanıtlar",
+    )
+    flow(
+        s,
+        1.6,
+        1.5,
+        [
+            ("Pano", "düğme ya da form", INK2),
+            ("API", "`POST /control/...`; API anahtarı ister", AMBER_DK),
+            ("Broker", "`airq/cmd/...`; yalnızca `control` rolü yazar", TEAL_DK),
+            ("Cihaz / edge", "komutu uygular", BLUE),
+            ("Onay", "`airq/cmd/ack/...` ile yanıt, panoya döner", RED),
+        ],
+        12,
+    )
+    hdr = ["Ne yapılabilir", "Seçenekler"]
+    rows = [
+        [
+            "**Müdahale** (bir istasyon ya da hepsi)",
+            "sabitle, ekle, çarp, rampa, sensör hatası (sıçrama, takılma, kesinti), cihazı düşür, kayıtlı veriye dön",
+        ],
+        ["**Ağ bozulması**", "mesaj kaybı, gecikme, jitter, sıra bozma"],
+        ["**Edge filtresi**", "açık ya da kapalı: farkı aynı koşuda ölçer"],
+        ["**Hız**", "duraklat, devam, 3600× ya da 60× (gerçekçi)"],
+        ["**Hazır senaryolar**", "4 planlı akış + 3 ek; her birinin hipotezi önceden yazılı"],
+    ]
+    s.table(MARGIN, 3.3, [3.6, 8.53], [hdr, *rows], size=12)
+    why_box(
+        s,
+        MARGIN,
+        5.85,
+        W - 2 * MARGIN,
+        1.1,
+        "Kontrol yolu da IoT'nin kendi kanalı: ayrı bir yan kapı yok. Fiziksel sınır dışı değer reddedilir; denemek için “Hatalı girdi testi” açıkça işaretlenir.",
+        13,
+    )
+    return s
+
+
 # ---------------------------------------------------------------- the deck
 
 
@@ -519,6 +1001,8 @@ def build() -> list[Slide]:
         s.text(9.75, y - 0.02, 2.8, 1.15, P(body, 16, "FFFFFF", after=0))
     sl.append(s)
 
+    sl.append(slide_dataset())
+
     # 4 ----------------------------------------------------------- architecture
     s = frame(
         "4",
@@ -612,6 +1096,9 @@ def build() -> list[Slide]:
     )
     sl.append(s)
 
+    sl.append(slide_topics())
+    sl.append(slide_journey())
+
     # 6 ----------------------------------------------------------- data, leakage
     s = frame(
         "6",
@@ -685,6 +1172,9 @@ def build() -> list[Slide]:
         15,
     )
     sl.append(s)
+
+    sl.append(slide_model())
+    sl.append(slide_warning())
 
     # 7, 8 --------------------------------------------------------- what and why
     hdr = ["Bileşen", "Neden seçtik", "Alternatif ve neden seçmedik"]
@@ -762,6 +1252,9 @@ def build() -> list[Slide]:
         size=tsize,
     )
     sl.append(s)
+
+    sl.append(slide_demo_arch())
+    sl.append(slide_command())
 
     # 9 ----------------------------------------------------------- live demo
     s = frame("7", "Canlı demo: tek komut, planlı akış yaklaşık 3 dakika")

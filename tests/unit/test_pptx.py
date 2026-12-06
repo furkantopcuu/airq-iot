@@ -46,8 +46,15 @@ def test_the_skeleton_matches_the_outline(deck):
         "4",
         "5",
         "6",
+        "3a",
+        "5a",
+        "5b",
+        "6b",
+        "6c",
         "6a-1",
         "6a-2",
+        "7a",
+        "7b",
         "7",
         "8",
         "9",
@@ -59,7 +66,9 @@ def test_the_skeleton_matches_the_outline(deck):
     ):
         assert needed in keys, needed
     assert [k for k in keys if k.startswith("B")] == [f"B{i}" for i in range(1, 8)]
-    assert len(keys) <= 25  # a 12-15 minute talk plus backups
+    assert (
+        len(keys) <= 32
+    )  # a ~16 minute talk (the teacher wants every component explained) + backups
 
 
 def test_every_number_comes_from_a_macro(deck):
@@ -77,7 +86,9 @@ def test_every_number_comes_from_a_macro(deck):
 
 def test_the_technical_slides_have_a_why_box(deck):
     by_key = {s.key: s for s in deck}
-    for key in ("4", "5", "6", "7", "8", "9", "10", "10a"):
+    for key in (
+        "3a", "4", "5", "5a", "5b", "6", "6b", "6c", "7", "7a", "7b", "8", "9", "10", "10a",
+    ):  # fmt: skip
         texts = [
             p.text for el in by_key[key].els if isinstance(el, make_pptx.Text) for p in el.paras
         ]

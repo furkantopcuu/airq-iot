@@ -1,28 +1,35 @@
-# Slayt iskeleti: 14 slayt, 13 dakika + 5 dakika soru
+# Slayt iskeleti: 21 ana slayt, yaklaşık 16 dakika + 5 dakika soru
 
-Süre: 12-15 dakika + 5 dakika soru (TALIMAT §12.0). Başlıklar birer bulgu cümlesidir; içindeki her sayı
+Süre: yaklaşık 16 dakika + 5 dakika soru (TALIMAT §12.0'ın 12-15 dakikası, hocanın "neyi neden" şartı için 2026-12-06'da genişletildi; ayrıntı docs/KARARLAR.md). Başlıklar birer bulgu cümlesidir; içindeki her sayı
 `paper/numbers.tex` makrosundan gelir (bu dosya `slides/src/outline.src.md`'den üretilir, elle düzenlenmez).
 Şekiller reports/figures klasöründeki PNG dosyalarıdır. Her teknik slaytta bir **Neden?** kutusu vardır: 1-2 cümle ve mümkünse bir sayı.
 
 | # | Slayt | Süre |
 |---|---|---|
 | 1 | Başlık | 0,3 |
-| 2 | Problem | 0,7 |
-| 3 | Sorular ve katkılar | 0,7 |
-| 4 | Mimari | 1,0 |
-| 5 | MQTT tasarımı ve edge | 1,2 |
-| 6 | Veri ve sızıntısız değerlendirme | 0,8 |
-| 6a | Neyi neden kullandık | 0,8 |
-| 7 | Canlı demo | 3,5 |
+| 2 | Problem | 0,6 |
+| 3 | Sorular ve katkılar | 0,6 |
+| 3a | Veri seti | 0,7 |
+| 4 | Mimari | 0,8 |
+| 5 | MQTT tasarımı ve edge | 0,8 |
+| 5a | MQTT konu ağacı | 0,5 |
+| 5b | Bir ölçümün yolculuğu | 0,7 |
+| 6 | Veri ve sızıntısız değerlendirme | 0,6 |
+| 6b | Tahmin modeli: girdiler ve çıktı | 0,7 |
+| 6c | Erken uyarı kuralı | 0,6 |
+| 6a | Neyi neden kullandık | 0,6 |
+| 7a | Demo nasıl çalışıyor | 0,6 |
+| 7b | Senaryo Kontrol: komut yolu | 0,5 |
+| 7 | Canlı demo | 3,0 |
 | 8 | RQ1: komşu bilgisi ve ufuk | 0,8 |
 | 9 | RQ2: erken uyarı | 0,8 |
-| 10 | RQ3: ağ ve veri kalitesi | 1,2 |
+| 10 | RQ3: ağ ve veri kalitesi | 1,0 |
 | 10a | Ölçümün bulduğu kusur | 0,5 |
 | 11 | Sınırlamalar | 0,4 |
 | 12 | Sonuç ve gelecek çalışma | 0,4 |
 | 13 | Sorular | 5 (soru-cevap) |
 
-Toplam: yaklaşık 13,1 dakika (demo dahil) + soru-cevap.
+Toplam: yaklaşık 15,6 dakika (demo dahil) + soru-cevap. Zaman daralırsa 5a, 7b ve 6c kısaltılır ya da yedeğe alınır.
 
 ---
 
@@ -44,6 +51,12 @@ Toplam: yaklaşık 13,1 dakika (demo dahil) + soru-cevap.
 - RQ4 belirsizlik: tahmin aralıkları kalibre mi?
 - K1 sızıntısız çok ufuklu tahmin ve komşu ablasyonu; K2 tahmin tabanlı erken uyarı ve öncül süre; K3 ağ ve veri kalitesinin tahmine etkisi
 
+## 3a. Veri seti: {{nDataStations}} istasyon, 4 yıl, saatlik; her satır bir istasyonun bir saati ({{nDataRows}} satır)
+- Pekin Çok İstasyonlu Hava Kalitesi veri seti (UCI #501) [R8d][R8]: {{nDataStations}} istasyon × {{nDataHours}} saat = {{nDataRows}} satır
+- Sütunlar: PM2.5 (hedef), PM10, SO₂, NO₂, CO, O₃, sıcaklık, basınç, çiy noktası, yağış, rüzgâr hızı ve yönü; ayrıca zaman damgası ve istasyon
+- Eksik değer: PM2.5'te %{{nDataMissingPct}}; en çok CO'da (%{{nMissCo}}); meteoroloji sütunlarında %0.1'in altı
+- **Neden?** Fiziksel sensörümüz yok; gerçek ölçüm, 12 istasyon (komşu ablasyonu) ve gerçek haze olayları var. Sentetik veri bunları taşımaz.
+
 ## 4. {{nDataStations}} sanal cihaz gerçek ölçümleri MQTT ile akıtır; kenarda doğrulanır, tahmine ve uyarıya dönüşür
 - Şekil: `../reports/figures/architecture.png`
 - Cihaz (LWT, heartbeat, `seq`) → broker → edge doğrulama → ingest (SQLite) → tahmin + uyarı → API → pano
@@ -57,12 +70,35 @@ Toplam: yaklaşık 13,1 dakika (demo dahil) + soru-cevap.
 - Edge: 5 kural (eksik, aralık dışı, ani sıçrama, takılı kalma, PM2.5 ≤ PM10); filtre açıkken güvenilmez değer `null`
 - **Neden?** QoS 0'da ağ kaybında mesaj sessizce gider ve tahmin eksik veriyle çalışır. QoS 1'in bedeli olan tekrar, kayıt anında zararsız: tüm koşularda tekrar oranı {{nDupRateMax}}.
 
+## 5a. MQTT konu ağacı: her mesajın kendi konusu, güvence düzeyi ve sahibi var
+- Ölçüm konuları QoS 1; durum mesajı QoS 1 ve retained; heartbeat ve edge istatistiği QoS 0
+- Her konunun yayınlayanı ve abonesi belli; her bileşen kendi MQTT kullanıcısıyla girer (6 rol)
+- Komut ve onay konuları aynı ağaçta: `airq/cmd/...` ve `airq/cmd/ack/...`
+- **Neden?** QoS ve retained her konu için tek dosyada (`topics.py`) tanımlı; durum retained olduğu için yeni abone son durumu hemen görür.
+
+## 5b. Bir ölçümün yolculuğu: cihazdan panodaki uyarıya, 6 durak
+- Cihaz → edge → ingest → tahminci → uyarı → API ve pano; her durak ayrı süreç, hepsi MQTT ile bağlı
+- Mesaj örneği: gerçek bir satır, `seq` ve `sent_at` eklenmiş JSON; cihazdan veritabanına medyan gecikme {{nLatDbMedian}} ms
+- **Neden?** Biri çökerse diğerleri sürer; mesaj kaybolmaz (QoS 1), tekrar zararsız (idempotent kayıt).
+
 ## 6. Kronolojik bölme ve sızıntı önlemleri: R² 1 saatte {{nRTwoMtwobHOne}}, 24 saatte {{nRTwoMtwobHTwentyFour}}
 - "R²=0,99" şüphelidir: rastgele bölme ve tüm veride ölçekleme sızıntısı sonucu şişirir [R13][R17][R16]
 - Bölme: eğitim {{nTrainStart}}-{{nTrainEnd}}, doğrulama {{nValStart}}-{{nValEnd}}, test {{nTestStart}}-{{nTestEnd}}; uydurma yalnızca eğitimde, seçim yalnızca doğrulamada
 - Eksik doldurma yalnızca geçmişe bakar (en çok {{nFfillLimit}} saat); hiçbir özellik gelecekten bilgi taşımaz; önlemler testlerle denetlenir
 - Ufuk uzadıkça R² düşer: dürüst bir sonuç (persistence 24 saatte R² {{nRTwoPersistHTwentyFour}})
 - **Neden?** Gerçek sistem geleceği bilmez. Test dönemi her protokol için bir kez değerlendirildi (tek istisna makalede açıkça yazılı: yeniden üretilebilirlik düzeltmesi).
+
+## 6b. Tahmin modeli: {{nFeatTotal}} girdi, 3 ufuk (1, 6, 24 saat), her ufuk için ayrı LightGBM
+- Girdi grupları: PM2.5 geçmişi {{nFeatLags}}, diğer kirleticiler {{nFeatCopoll}}, kayan pencere {{nFeatRolling}}, meteoroloji {{nFeatMeteo}}, takvim {{nFeatCalendar}}, veri kalitesi {{nFeatQuality}}, komşular {{nFeatNeighbors}}, istasyon kimliği 1
+- Çıkış: t+1, t+6, t+24 saat sonrasının PM2.5 değeri; belirsizlik için q10, q50, q90 modelleri
+- Karşılaştırma: persistence, tek istasyon LightGBM, komşulu LightGBM; Optuna ile {{nOptunaTrials}} deneme
+- **Neden?** Özellikler tek fonksiyonda (`build_features`); eğitimde ve canlı sistemde aynı kod çalışır, hiçbir girdi t anından sonrasına bakmaz.
+
+## 6c. Erken uyarı kuralı: tahmin eşiğin δ altına inince uyar; δ'yı doğrulama verisi seçer
+- Kural: ŷ(t+h) > eşik − δ (eşikler 75 ve 150 µg/m³); uyarıdan sonra {{nCooldownH}} saat soğuma
+- δ doğrulamada F2'yi (β={{nBeta}}) en yükseği yapan değerdir; test'e bakılmaz
+- Haze epizodu: en az {{nHazeMinStations}} istasyonda 150 µg/m³ üstü, en az {{nHazeMinHours}} saat; test yılında {{nEventsHaze}} epizot
+- **Neden?** Olay kaçırmak yanlış alarmdan pahalı; δ payı modelin tepeleri küçük tahmin etmesini telafi eder. Demoda uyarı gerçek haze'den {{nScnHazeLead}} saat önce çıkar.
 
 ## 6a. Neyi neden kullandık
 | Teknoloji | Neden | Alternatif ve neden seçilmedi |
@@ -78,6 +114,17 @@ Toplam: yaklaşık 13,1 dakika (demo dahil) + soru-cevap.
 | F2 ve δ payı | olay kaçırmak yanlış alarmdan pahalı | F1, sabit eşik (δ=0) |
 | Optuna (TPE) | az denemede iyi ayar; {{nOptunaTrials}} deneme yeterli (10→20 kazanç %{{nTuneGainTenTwenty}}) | ızgara: pahalı; elle: tekrar edilemez |
 - Her satırın gerekçesi `docs/NEDEN.md`'de.
+
+## 7a. Demo nasıl çalışıyor: tek komutla 7 süreç; veriyi MQTT taşır, pano API'den okur
+- Süreçler: broker, filo (12 sanal cihaz), edge, ingest, tahminci, API, pano; `fullbaslat.ps1` hepsini açar
+- Veri: Aralık 2016'dan test yılının sonuna gerçek kayıt, 3600× hızla; ısınma sonrası demo duraklar
+- Pano: 12 istasyon kartı, ağ görünümü, uyarılar, sistem sağlığı, Senaryo Kontrol
+- **Neden?** Gerçek haze kayıtlarını sanal cihazlarla aynı protokolle yeniden oynatırız; süreçler ayrı olduğu için gerçek dağıtımdaki gibi davranır.
+
+## 7b. Senaryo Kontrol: komut da MQTT'den geçer; cihaz uygular, ack ile yanıtlar
+- Pano → API (anahtar ister) → broker (`airq/cmd/...`, yalnızca `control` rolü yazar) → cihaz ya da edge → `airq/cmd/ack/...`
+- Yapılabilenler: müdahale (7 mod), ağ bozulması, edge filtresi açık/kapalı, hız ve duraklatma, 7 hazır senaryo
+- **Neden?** Kontrol yolu da IoT'nin kendi kanalı; fiziksel sınır dışı değer reddedilir.
 
 ## 7. Canlı demo: tek komut, planlı akış yaklaşık 3 dakika
 - Başlatma: `fullbaslat.ps1` (sağ tık > Run with PowerShell): ortamı kurar, açık demoyu kapatır, broker, edge, ingest, tahmin, filo, API ve panoyu açar; ısınma (~1 dk) bitince demo duraklar, hazır olunca **▶ Devam**. Ctrl+C hepsini kapatır; elle: `python -m scripts.demo`

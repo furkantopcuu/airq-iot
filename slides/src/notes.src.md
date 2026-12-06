@@ -8,40 +8,86 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - Kendini ve ortağını tanıt; dersin adı: Nesnelerin İnterneti
 - Tek cümle: "Hava kirliliği tahminini, ölçümü taşıyan IoT hattıyla birlikte ölçtük."
 
-## 2. Problem (0,7 dk)
+## 2. Problem (0,6 dk)
 - PM2.5 izleme düşük maliyetli sensör ağlarına dayanıyor; tahmin ve erken uyarı karar için gerekli
 - Sensörler bozulur, mesajlar kaybolur: çoğu çalışma bunu hiç ölçmez
 - **Söyle:** "Model iyi olsa bile hat bozulursa uyarı çalışır mı? Bunu ölçtük."
 - Geçiş: "Bunun için bir sistem kurduk."
 
-## 3. Sorular ve katkılar (0,7 dk)
+## 3. Sorular ve katkılar (0,6 dk)
 - RQ1-RQ4'ü sırayla say; ayrıntıya girme
 - Katkılar: K1 sızıntısız tahmin ve ablasyon, K2 erken uyarı, K3 ağ ve veri kalitesinin etkisi
 - Dürüst ifade: "Taramamızda bu birleşimi ölçen bir hava kalitesi çalışması bulamadık" ("ilk" deme)
 
-## 4. Mimari (1 dk)
+## 3a. Veri seti (0,7 dk)
+- Sayıları söyle: {{nDataStations}} istasyon, her biri {{nDataHours}} saat, toplam {{nDataRows}} satır; Mart 2013 - Şubat 2017
+- Tabloyu satır satır okuma: "ilk satır hedefimiz PM2.5; PM10, SO₂, NO₂, CO, O₃ diğer kirleticiler; altı sütun hava durumu"
+- Eksik değer: PM2.5'te %{{nDataMissingPct}}, CO'da %{{nMissCo}}; eksikleri yalnızca geçmişe bakarak en çok {{nFfillLimit}} saat doldururuz
+- Her satırın zaman damgası ve istasyon adı var; rüzgâr yönü 16 yönlü harf, biz sin ve cos'a çeviririz
+- **Söyle:** "Fiziksel sensörümüz yok; ama gerçek ölçümler ve gerçek haze olayları var. Sentetik veri bu olayları taşımaz."
+
+## 4. Mimari (0,8 dk)
 - Şekli soldan sağa izle: cihaz → broker → edge → ingest/SQLite → tahmin → API → pano
 - Komut kanalını göster: aynı hat, ters yön
 - **Söyle:** "Fiziksel sensörümüz yok; gerçek ölçümleri sanal cihazlarla yeniden oynatıyoruz. Bu emülasyon, saha çalışması değil."
 
-## 5. MQTT tasarımı ve edge (1,2 dk)
+## 5. MQTT tasarımı ve edge (0,8 dk)
 - Neden MQTT: hafif, yayıncı-abone, cihaz kopmasını kendisi bildirir (LWT)
 - QoS 1: mesaj kaybolmasın; bedeli tekrar; idempotent kayıt zararsız kılar; tekrar oranı {{nDupRateMax}}
 - Edge: bozuk değeri sunucuya varmadan işaretler; filtre açıkken `null`
 - **Söyle:** "QoS 0'da kayıp sessiz olurdu; QoS 1'in tekrarını kayıt anında eliyoruz."
 
-## 6. Veri ve sızıntısız değerlendirme (0,8 dk)
+## 5a. MQTT konu ağacı (0,5 dk)
+- Konu adı bir adrestir: `airq/raw/Dongsi/telemetry` "Dongsi'nin ham ölçümü" demek
+- QoS 1: ölçüm, durum, uyarı, komut; QoS 0: heartbeat ve edge istatistiği (kaybı önemli değil)
+- Retained yalnızca durumda: yeni abone son durumu hemen görür; LWT cihaz çökerse `offline` yazar
+- Her bileşen kendi kullanıcısıyla girer: cihaz komut gönderemez, uyarıyı yalnızca tahminci yayınlar
+- **Söyle:** "Mesajın kime gideceğini konu adı, ne kadar güvenli teslim edileceğini QoS belirler."
+
+## 5b. Bir ölçümün yolculuğu (0,7 dk)
+- Soldaki mesajı göster: gerçek bir satır, JSON; `seq` sıra numarası, `sent_at` gecikmeyi ölçmek için
+- Sağdaki 6 durağı sırayla anlat; her durak ayrı süreç: biri çökerse diğerleri sürer
+- Edge bozuk değeri sunucuya varmadan işaretler; ingest tekrar gelen mesajı ikinci satır yapmaz
+- Tahminci komşu istasyonların aynı saat ölçümünü en çok 500 ms bekler; eğitimdeki aynı özellik kodunu kullanır
+- **Söyle:** "Cihazdan veritabanına medyan {{nLatDbMedian}} ms: hat hızlı; ağ bozulunca ne olduğunu ölçtük."
+
+## 6. Veri ve sızıntısız değerlendirme (0,6 dk)
 - "R²=0,99 gören sızıntıdan şüphelenmeli": rastgele bölme, tüm veride ölçekleme
 - Bizim R²: 1 saatte {{nRTwoMtwobHOne}}, 24 saatte {{nRTwoMtwobHTwentyFour}}: ufuk uzadıkça düşer, bu dürüstlük işareti
 - Test dönemi bir kez; tek istisnayı bilerek söyle (yeniden üretilebilirlik düzeltmesi, makalede yazılı)
 - **Söyle:** "Gerçek sistem geleceği bilmez; modelin de bilmemesini testlerle zorunlu kıldık."
 
-## 6a. Neyi neden kullandık (0,8 dk)
+## 6b. Tahmin modeli: girdiler ve çıktı (0,7 dk)
+- Girdi: {{nFeatTotal}} sayı; yedi grup. Hepsi t anında ya da öncesinde biliniyor
+- En önemli üç fikir: PM2.5'in kendi geçmişi, komşu istasyonların ortalaması, meteoroloji
+- Çıktı: 1, 6 ve 24 saat sonrası; her ufuk için ayrı model; belirsizlik için q10, q50, q90
+- Karşılaştırma tabanı persistence: "yarın bugünkü gibi olur" (ŷ = PM2.5(t))
+- **Söyle:** "Aynı özellik fonksiyonu eğitimde ve canlı sistemde çalışıyor; parite testiyle denetliyoruz."
+
+## 6c. Erken uyarı kuralı (0,6 dk)
+- Kural tek satır: tahmin > eşik − δ ise uyar; eşikler 75 ve 150 µg/m³
+- δ'yı doğrulamada F2 ile seçeriz; F2 olayı kaçırmaya ağırlık verir (β={{nBeta}})
+- Uyarıdan sonra {{nCooldownH}} saat soğuma: aynı olay için art arda alarm yok
+- **Söyle:** "Olay kaçırmak yanlış alarmdan pahalı olduğu için duyarlılığa ağırlık verdik."
+
+## 6a. Neyi neden kullandık (0,6 dk)
 - Tabloyu satır satır okuma; 3 örnek seç: MQTT, SQLite, LightGBM
 - Hazırlıklı ol: her satırın arkasında `docs/NEDEN.md` girişi var; jüri hangisini sorarsa oradan anlat
 - **Söyle:** "Her seçimin alternatifini de değerlendirdik; tabloda ikinci sütun seçmediğimiz yol."
 
-## 7. Canlı demo (3,5 dk)
+## 7a. Demo nasıl çalışıyor (0,6 dk)
+- 7 süreç: broker, filo (12 sanal cihaz), edge, ingest, tahminci, API, pano; `fullbaslat.ps1` tek komutla açar
+- Gerçek kayıt saniyede bir saat hızıyla oynar; ısınmadan sonra demo duraklar, "Planlı akışı başlat" ile başlar
+- Panoda: kartlar, ağ görünümü, uyarılar, sistem sağlığı, Senaryo Kontrol
+- **Söyle:** "Cihazlar gerçek ölçümleri aynı MQTT protokolüyle gönderir; gerçek bir ağdaki gibi."
+
+## 7b. Senaryo Kontrol: komut yolu (0,5 dk)
+- Düğmeye bas → API → MQTT `airq/cmd/...` → cihaz uygular → `airq/cmd/ack/...` ile yanıt
+- API anahtarsız komutu reddeder; broker yalnızca `control` rolüne komut yazdırır
+- Yapılabilenler: müdahale, ağ bozulması, edge filtresi açık/kapalı, hız; 7 hazır senaryo, hipotezi önceden yazılı
+- **Söyle:** "Kontrol yolu da IoT'nin kendi kanalı; ayrı bir yan kapı yok."
+
+## 7. Canlı demo (3 dk)
 - Başlatma: tek komut; bu sırada bir cümle: "Beş süreç ayağa kalkıyor"
 - Demoyu sunumdan 3-4 dakika önce aç: ısınma bitince duraklar. Sırada: senaryoyu seç, "Senaryoyu çalıştır", sonra "▶ Devam"
 - A) `gercek_haze_replay`: tahmin yükselir, uyarı epizottan önce çıkar; sonra `sensor_takilmasi`: edge kapalı/açık farkı; `cihaz_kopmasi`: kartlar offline (LWT); `ag_bozulmasi`: teslim oranı düşer, sistem çalışır
@@ -61,7 +107,7 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - q90 uyarı: recall artar, yanlış alarm da artar (takas)
 - **Söyle:** "Olay kaçırmak yanlış alarmdan pahalı olduğu için F2 kullandık."
 
-## 10. RQ3 (1,2 dk)
+## 10. RQ3 (1 dk)
 - %20 kayıpta 1 saatlik hata artışı +{{nDmgTwenty}} µg/m³: tahmin yavaş bozulur
 - Asıl bulgu: {{nSpeedSlow}}× hızda servis geride kalıyor ({{nBehindTwenty}}/{{nRunsTwenty}} koşu)
 - Edge filtresi: persistence'ta %{{nRobRecPersistHOne}}, LightGBM'de %{{nRobRecMtwobHOne}} geri kazanım; her modelde aynı etki değil

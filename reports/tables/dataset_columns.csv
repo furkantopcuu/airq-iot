@@ -1,0 +1,13 @@
+variable,unit,role,meaning,missing_pct
+pm25,µg/m³,target,PM2.5 (fine particles): what we forecast,2.077
+pm10,µg/m³,input,PM10 (coarse particles); only the value at <= t,1.533
+so2,µg/m³,input,sulfur dioxide,2.144
+no2,µg/m³,input,nitrogen dioxide,2.879
+co,µg/m³,input,carbon monoxide,4.92
+o3,µg/m³,input,ozone,3.155
+temp,°C,input,air temperature,0.095
+pres,hPa,input,air pressure,0.093
+dewp,°C,input,dew point (humidity),0.096
+rain,mm,input,rain,0.093
+wspm,m/s,input,wind speed,0.076
+wd,16 points,input,wind direction (encoded as sin and cos),
