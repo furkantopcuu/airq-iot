@@ -195,8 +195,9 @@ the API and the dashboard as separate processes, fast-forwards the 240 h predict
 plays one simulated hour per second inside a real haze episode and opens the dashboard.
 `Ctrl+C` stops everything.
 
-1. **Planned flow** - on the *Senaryo Kontrol + Canlı izleme* page open "Hazır senaryolar" and play
-   `gercek_haze_replay`, `sensor_takilmasi`, `cihaz_kopmasi`, `ag_bozulmasi` in turn.
+1. **Planned flow** - on the *Senaryo Kontrol + Canlı izleme* page press "▶ Planlı akışı başlat"
+   (it starts `gercek_haze_replay` and, if the demo is waiting after the warm-up, resumes it), then
+   play `sensor_takilmasi`, `cihaz_kopmasi`, `ag_bozulmasi` from "Hazır senaryolar" in turn.
 2. **Free test** - pick a station and a value in "Müdahale (cihaz)" (for example *Dongsi PM2.5 ramps
    to 300 over 6 h*). Out-of-range values are refused unless you tick the faulty-input box; "Her şeyi
    sıfırla" always returns to the clean state.
@@ -217,6 +218,19 @@ The replay runs to the end of the data (about 27 minutes at the fast pace) and t
 After the warm-up (about one minute) the demo pauses so the presenter starts it with "▶ Devam" (`--no-pause` skips this; loop restarts do not pause).
 
 Pace: the default replays one simulated hour per second (3600x, values change fast). `python -m scripts.demo --realistic` slows it to one new reading per station per minute (60x), `--speedup N` sets any speed, and the dashboard's "3 · Hız ve duraklatma" changes it live.
+
+**Access control.** The demo starts its own broker with a login per component and a topic list per
+role (only the control API may send commands, only the predictor may publish warnings, ...), and the
+control API wants a per-run Bearer token that the dashboard sends. An anonymous broker already on
+the port (for example a development Mosquitto on 1883) is left alone and a private one starts on a
+free port. Details and limits: `SECURITY.md`. `AIRQ_MQTT_ANONYMOUS=1` switches it off for development.
+
+**Docker** (Windows, macOS, Linux): `docker compose up --build`, then open http://127.0.0.1:8501.
+The first start downloads the data and the models into `./data` and `./models`; the two ports are
+published on this computer only. For a reproducible Windows/Python 3.11 environment,
+`requirements.lock` pins every package with its hash:
+`pip install --require-hashes --no-deps -r requirements.lock && pip install --no-deps -e .`
+(`fullbaslat.ps1` does this and falls back to the normal install).
 
 Backups if the live demo fails: `python -m scripts.demo --offline`, the tour above (`docs/assets/demo_dashboard.gif`), six screenshots of the dashboard (`slides/demo_screens/`) and a 24-second silent video (`slides/demo_backup.mp4`, rebuilt by `python -m scripts.make_demo_video`).
 
@@ -283,8 +297,9 @@ quality job green. Tests marked `slow` run locally only.
   announced `offline` is no longer waited for (found by the benchmark, fixed and re-measured:
   median warning latency with one offline device 148.9 s -> 37.0 s, no run fell behind), but a lost
   message announces nothing, so that wait remains.
-- The command channel has no authentication (localhost only); a real deployment needs MQTT ACLs
-  and TLS.
+- The MQTT broker and the control API require logins (per-component roles, API token), but the
+  traffic is not encrypted (localhost only), the 12 virtual devices share one role and the dashboard
+  itself has no login; a real deployment needs TLS and per-device credentials (`SECURITY.md`).
 - Models underestimate extreme pollution peaks (see `reports/tables/rq1_extreme.csv`).
 
 ## Layout

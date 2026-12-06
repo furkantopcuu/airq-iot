@@ -38,6 +38,20 @@ jobs:
       - run: pip install pip-audit==2.10.1
       - run: pip-audit -r requirements.txt
       - run: pip-audit -r constraints.txt   # the exact versions the results were made with
+      # every package of the demo environment, transitive ones included, from the hash lock
+      - run: pip-audit --require-hashes --disable-pip -r requirements.lock
+  locked-install:
+    # the lock file must keep installing exactly as written (hash-checked) and give a consistent set
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with: {python-version: "3.11"}
+      - run: pip install --require-hashes --no-deps -r requirements.lock
+      - run: pip install --no-deps -e .
+      - run: pip check
+      - run: pytest -q tests/unit/test_mqtt_roles.py tests/unit/test_security.py
   notebooks:
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -56,6 +70,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with: {python-version: "3.11"}
+      - run: sudo apt-get update && sudo apt-get install -y mosquitto   # the ACL tests run on both brokers
       - if: ${{ hashFiles('src/airq/iot/broker.py') != '' }}
         run: pip install -r requirements.txt
       - if: ${{ hashFiles('src/airq/iot/broker.py') != '' }}

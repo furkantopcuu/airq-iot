@@ -163,8 +163,11 @@ same fault window twice.
 
 ## 8. Security model
 
-Research / teaching software: no authentication on the MQTT broker or the control API, **localhost
-only**. Protections that are in place (loopback binds, Host / Origin checks, HTML escaping, path
+Research / teaching software, **localhost only**, traffic not encrypted. Access is controlled: the broker
+accepts six component logins (`device`, `fleet`, `edge`, `ingest`, `predictor`, `control`), each limited to
+its own topics (`src/airq/iot/auth.py`: only `control` can send commands, only `edge` can publish cleaned
+telemetry, only `predictor` can publish warnings), and every POST of the control API needs a per-run
+Bearer token. Protections that are in place (loopback binds, Host / Origin checks, HTML escaping, path
 validation, checksum-verified downloads, secret scanning) are listed in [SECURITY.md](SECURITY.md) and
 tested in `tests/unit/test_security.py`. A second audit (live attacks against an isolated copy, 2026-12-06)
 added input validation and limits: strict station / device / command ids, ranges for every number,

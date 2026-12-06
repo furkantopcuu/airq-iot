@@ -37,8 +37,9 @@ RESTART = 75  # run_demo returns this when the replay ended and --loop asks for 
 
 GUIDE = """
 Demo hazır. Tarayıcıda Senaryo Kontrol + Canlı izleme sayfasını aç: {dash}
- Isınma (~1 dk) bitince demo duraklar; hazır olunca "▶ Devam" düğmesine bas.
- A) Planlı akış (~3 dk): sol panelde "1 · Hazır senaryolar" -> sırayla
+ Isınma (~1 dk) bitince demo duraklar; hazır olunca "▶ Planlı akışı başlat" düğmesine bas
+ (haze senaryosunu başlatır ve demoyu devam ettirir).
+ A) Planlı akış (~3 dk): önce o düğme, sonra "1 · Hazır senaryolar" -> sırayla
 {flow}
  B) Serbest test: "2 · Müdahale" bölümünden istasyon ve değer seç, "Müdahaleyi gönder".
  "Her şeyi sıfırla" her zaman temiz duruma döner. Ctrl+C her şeyi kapatır.

@@ -1,0 +1,17 @@
+# One command:  docker compose up --build      then open http://127.0.0.1:8501
+# Extra demo options go after `command:` (for example "--realistic").
+services:
+  demo:
+    build: .
+    ports:
+      # the control panel and the API have no login: publish them on this computer only
+      - "127.0.0.1:8501:8501"
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data           # raw data and the demo database
+      - ./models:/app/models       # trained models
+      - ./reports:/app/reports     # tables and figures (read by the dashboard)
+    environment:
+      AIRQ_API_URL: "http://127.0.0.1:8000"
+    stop_grace_period: 20s
+    restart: "no"

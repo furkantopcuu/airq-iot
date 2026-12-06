@@ -67,10 +67,30 @@ $ErrorActionPreference = "Continue"
 $importOk = ($LASTEXITCODE -eq 0)
 $ErrorActionPreference = "Stop"
 if (-not $importOk) {
-    Write-Host "Paketler kuruluyor (pip install -e .[all]) ..."
     & $py -m pip install --quiet --upgrade pip
-    & $py -m pip install --quiet -e ".[all]"
-    if ($LASTEXITCODE -ne 0) { Fail "Paket kurulumu basarisiz oldu." }
+    # First choice: the hash-checked lock file (the exact versions the project was verified with;
+    # pip refuses any file whose SHA-256 differs). It is made for Windows + Python 3.11; on any
+    # other Python or if it fails, fall back to the normal install below.
+    $locked = $false
+    if (Test-Path (Join-Path $root "requirements.lock")) {
+        $ErrorActionPreference = "Continue"
+        $fits = (& $py -c "import sys; print(sys.version_info[:2] == (3, 11))" 2>$null)
+        if ($fits -eq "True") {
+            Write-Host "Paketler kuruluyor (requirements.lock, hash dogrulamali) ..."
+            & $py -m pip install --quiet --require-hashes --no-deps -r requirements.lock 2>$null
+            if ($LASTEXITCODE -eq 0) {
+                & $py -m pip install --quiet --no-deps -e . 2>$null
+                $locked = ($LASTEXITCODE -eq 0)
+            }
+        }
+        $ErrorActionPreference = "Stop"
+        if (-not $locked) { Write-Host "Kilit dosyasi kullanilamadi; normal kuruluma geciliyor." -ForegroundColor Yellow }
+    }
+    if (-not $locked) {
+        Write-Host "Paketler kuruluyor (pip install -e .[all]) ..."
+        & $py -m pip install --quiet -e ".[all]"
+        if ($LASTEXITCODE -ne 0) { Fail "Paket kurulumu basarisiz oldu." }
+    }
 }
 Write-Host "Ortam hazir."
 

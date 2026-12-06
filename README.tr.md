@@ -194,8 +194,9 @@ Broker kontrolü yapar (gerekirse başlatır); edge, ingest, predictor, cihaz fi
 süreçler olarak başlatır, 240 saatlik predictor ısınmasını hızla geçer, sonra gerçek bir haze
 epizodu içinde saniyede 1 simüle saat oynatır ve panoyu açar. `Ctrl+C` hepsini kapatır.
 
-1. **Planlı akış** - *Senaryo Kontrol + Canlı izleme* sayfasında "Hazır senaryolar" bölümünden sırayla
-   `gercek_haze_replay`, `sensor_takilmasi`, `cihaz_kopmasi`, `ag_bozulmasi` çalıştırın.
+1. **Planlı akış** - *Senaryo Kontrol + Canlı izleme* sayfasında "▶ Planlı akışı başlat" düğmesine
+   basın (`gercek_haze_replay`'i başlatır, demo ısınma sonrası bekliyorsa devam ettirir); sonra
+   "Hazır senaryolar" bölümünden sırayla `sensor_takilmasi`, `cihaz_kopmasi`, `ag_bozulmasi` çalıştırın.
 2. **Serbest test** - "Müdahale (cihaz)" bölümünden istasyon ve değer seçin (örn. *Dongsi PM2.5'i 6
    saatte 300'e çıkar*). Fiziksel sınır dışı değerler, hatalı girdi kutusu işaretlenmedikçe
    reddedilir; "Her şeyi sıfırla" her zaman temiz duruma döner.
@@ -216,6 +217,18 @@ Oynatma verinin sonuna kadar sürer (hızlı modda yaklaşık 27 dakika) ve biti
 Isınma (yaklaşık bir dakika) bitince demo duraklar; sunumu "▶ Devam" ile sen başlatırsın (`--no-pause` bunu atlar; döngüde yeniden başlarken duraklamaz).
 
 Hız: varsayılan akış saniyede bir simüle saat oynatır (3600x, değerler hızlı değişir). `python -m scripts.demo --realistic` her istasyonda dakikada bir yeni ölçüme yavaşlatır (60x), `--speedup N` istediğin hızı verir, panoda "3 · Hız ve duraklatma" ile canlı değiştirilir.
+
+**Erişim denetimi.** Demo kendi broker'ını her bileşen için ayrı kullanıcı ve her rol için konu listesiyle
+başlatır (komutu yalnızca kontrol API'si, uyarıyı yalnızca predictor yayınlayabilir ...); kontrol API'si de
+her çalıştırmada üretilen bir Bearer anahtarı ister, pano bunu kendisi gönderir. Portta zaten kimliksiz bir
+broker varsa (örn. 1883'te geliştirme Mosquitto'su) ona dokunulmaz, boş bir portta özel broker başlar.
+Ayrıntı ve sınırlar: `SECURITY.md`. Geliştirmede `AIRQ_MQTT_ANONYMOUS=1` bunu kapatır.
+
+**Docker** (Windows, macOS, Linux): `docker compose up --build`, sonra http://127.0.0.1:8501 açın. İlk
+başlatma veri ve modelleri `./data` ve `./models` içine indirir; iki port yalnızca bu bilgisayara açılır.
+Tekrarlanabilir Windows/Python 3.11 ortamı için `requirements.lock` her paketi hash'iyle sabitler:
+`pip install --require-hashes --no-deps -r requirements.lock && pip install --no-deps -e .`
+(`fullbaslat.ps1` bunu kullanır, olmazsa normal kuruluma düşer).
 
 Canlı demo çökerse yedekler: `python -m scripts.demo --offline`, yukarıdaki tur (`docs/assets/demo_dashboard.gif`), panonun altı ekran görüntüsü (`slides/demo_screens/`) ve 24 saniyelik sessiz bir video (`slides/demo_backup.mp4`, `python -m scripts.make_demo_video` ile yeniden üretilir).
 
@@ -282,7 +295,9 @@ request gerekir. `slow` işaretli testler yalnızca yerelde çalışır.
   artık beklenmez (kıyaslama buldu, düzeltildi, yeniden ölçüldü: 1 kopuk cihazda medyan uyarı
   gecikmesi 148,9 sn → 37,0 sn, geride kalan koşu yok); kaybolan mesaj ise bir şey bildirmediği
   için o bekleme sürer.
-- Komut kanalında kimlik doğrulama yoktur (yalnızca localhost); gerçek dağıtımda MQTT ACL + TLS gerekir.
+- MQTT broker'ı ve kontrol API'si giriş ister (bileşen rolleri, API anahtarı); ama trafik şifreli değildir
+  (yalnızca localhost), 12 sanal cihaz tek rolü paylaşır ve panonun kendisinde giriş yoktur; gerçek dağıtım
+  TLS ve cihaz başına kimlik ister (`SECURITY.md`).
 - Modeller aşırı kirlilik tepelerini olduğundan düşük tahmin eder (`reports/tables/rq1_extreme.csv`).
 
 ## Yapı

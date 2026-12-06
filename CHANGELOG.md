@@ -41,6 +41,7 @@ negative results, is logged in [docs/KARARLAR.md](docs/KARARLAR.md) (Turkish).
 - `SECURITY.md`, issue templates, `CODEOWNERS`, Dependabot, dependency `constraints.txt`.
 
 ### Security
+- **Access control:** the MQTT broker needs a login per component (six roles, each limited to its own topics; Mosquitto ACL files and an amqtt plugin with the same rules, per-run secret) and every state-changing control API call needs a per-run Bearer token. A broker already on the port that is anonymous or foreign is not used; the demo starts its own. Tests on both brokers (`tests/integration/test_mqtt_auth.py`).
 - Dashboard HTML-escapes station names, flags and labels coming from MQTT; Streamlit binds to
   `127.0.0.1` with XSRF protection; the API refuses non-loopback `Host` and `Origin` headers on
   state-changing requests; `.gitignore` blocks `.env*`, keys and credential files.
