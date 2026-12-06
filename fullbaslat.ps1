@@ -54,11 +54,19 @@ Step "1/4 Ortam kontrolu"
 if (-not (Test-Path $py)) {
     Write-Host "Sanal ortam yok, olusturuluyor (ilk seferde birkac dakika surer) ..."
     $sys = $null
-    foreach ($cand in @("py", "python")) {
-        if (Get-Command $cand -ErrorAction SilentlyContinue) { $sys = $cand; break }
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        # 3.11 first: the hash-locked install is made for it; newer versions may lack wheels
+        $ErrorActionPreference = "Continue"
+        foreach ($v in @("3.11", "3.12", "3")) {
+            & py "-$v" -c "import sys" 2>$null
+            if ($LASTEXITCODE -eq 0) { $sys = "py -$v"; break }
+        }
+        $ErrorActionPreference = "Stop"
     }
-    if (-not $sys) { Fail "Python bulunamadi. https://www.python.org adresinden Python 3.11+ kur." }
-    if ($sys -eq "py") { & py -3 -m venv .venv } else { & python -m venv .venv }
+    if (-not $sys -and (Get-Command python -ErrorAction SilentlyContinue)) { $sys = "python" }
+    if (-not $sys) { Fail "Python bulunamadi. https://www.python.org adresinden Python 3.11 kur." }
+    Write-Host "Python: $sys"
+    if ($sys -eq "python") { & python -m venv .venv } else { & py $sys.Substring(3) -m venv .venv }
     if (-not (Test-Path $py)) { Fail "Sanal ortam olusturulamadi." }
 }
 # a failing import writes to stderr: with "Stop" PowerShell 5.1 would abort here instead of installing
