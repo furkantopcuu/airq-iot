@@ -73,7 +73,7 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - **Söyle:** "Bu kusuru ancak sistemi ağ koşullarıyla birlikte ölçerek bulduk."
 
 ## 11. Sınırlamalar (0,4 dk)
-- Hızlı say: emülasyon, referans veri, sentetik hata, tek şehir, güvenlik yok
+- Hızlı say: emülasyon, referans veri, sentetik hata, tek şehir, şifresiz trafik
 - Sınırlamayı kendin söylersen jüri sormaz
 
 ## 12. Sonuç (0,4 dk)

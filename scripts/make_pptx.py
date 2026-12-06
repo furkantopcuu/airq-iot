@@ -1109,7 +1109,7 @@ def build() -> list[Slide]:
 
     # 14 ---------------------------------------------------------- limitations
     s = frame(
-        "11", "Sınırlamalar: emülasyon, referans veri, sentetik hata, tek şehir, güvenlik yok"
+        "11", "Sınırlamalar: emülasyon, referans veri, sentetik hata, tek şehir, şifresiz trafik"
     )
     lims = [
         (
@@ -1130,7 +1130,7 @@ def build() -> list[Slide]:
         ),
         (
             "Güvenlik",
-            "Komut kanalı kimlik doğrulamasız ve yalnızca yerel; gerçek dağıtım TLS ve erişim denetimi ister.",
+            "MQTT ve API giriş ister (bileşen rolleri); trafik şifresiz, cihazlar tek rolde; gerçek dağıtım TLS ister.",
             AMBER_DK,
         ),
         (
@@ -1502,7 +1502,9 @@ def build() -> list[Slide]:
     sl.append(s)
 
     s = frame(
-        "B7", "Güvenlik: yalnızca yerel; iki denetimde bulunan açıklar düzeltildi", "Yedek B7"
+        "B7",
+        "Güvenlik: iki denetimde açıklar düzeltildi, MQTT ve API artık giriş istiyor",
+        "Yedek B7",
     )
     two = [
         (
@@ -1537,12 +1539,17 @@ def build() -> list[Slide]:
         1.2,
         [
             P(
-                "Her bulgu önce canlı denemede yeniden üretildi, düzeltildi, sonra aynı saldırı tekrarlandı; testle korunuyor: `tests/unit/test_security_hardening.py`",
+                "Her bulgu canlıda yeniden üretildi, düzeltildi, saldırı tekrarlandı; testle korunuyor (`test_security_hardening.py`)",
                 15,
                 bullet=True,
             ),
             P(
-                "Kalan sınır: MQTT anonim ve şifresiz, kontrol kanalında kimlik doğrulama yok (yalnızca yerel); gerçek dağıtım TLS ve erişim denetimi ister. `SECURITY.md`",
+                "Erişim denetimi: 6 rol, rol başına konu listesi (komutu yalnızca kontrol API'si gönderir), API'de Bearer anahtarı (`test_mqtt_auth.py`)",
+                15,
+                bullet=True,
+            ),
+            P(
+                "Kalan sınır: trafik şifresiz (yalnızca yerel), 12 cihaz tek rolü paylaşır; gerçekte TLS ve cihaz başına kimlik gerekir (`SECURITY.md`)",
                 15,
                 bullet=True,
                 after=0,

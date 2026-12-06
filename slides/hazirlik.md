@@ -192,8 +192,7 @@ ağ koşullarıyla birlikte ölçmeden görünmezdi: çalışmanın üçüncü k
   F2, çünkü olay kaçırmak (sağlık riski) yanlış alarmdan pahalı. Uyarı sonrası 6 saat soğuma.
 - **Anomali tespiti neden yok?** Kapsam dışı: arızanın tahmine etkisini ölçüyoruz, arızayı tespit etmiyoruz. Edge'deki
   5 kural basit kural tabanlı kontroldür [R21][R22].
-- **Güvenlik?** Komut kanalı kimlik doğrulamasız ve yalnızca yerel; gerçek dağıtım TLS ve erişim denetimi ister. Bir
-  iki güvenlik denetiminde açıklar bulundu ve düzeltildi (HTML enjeksiyonu, ağa açık pano, Host/Origin; ikinci turda: tek mesajla veri girişinin durması, CORS, istasyon adı doğrulaması, istek boyutu); testle korunuyor.
+- **Güvenlik?** Her bileşen kendi MQTT kullanıcısıyla girer ve yalnızca kendi konularına yazıp okuyabilir (rol başına en az yetki; parola her koşuda yeni üretilen bir anahtardan türetilir). Komut uç noktalarına API anahtarı gerekir. Şifreleme (TLS) yok, cihaz rolü ortak, panoda giriş yok; bunlar `SECURITY.md`'de sınır olarak yazılı ve yalnızca yerel makineye açık. İki güvenlik denetiminde açıklar bulundu ve düzeltildi (HTML enjeksiyonu, ağa açık pano, Host/Origin; ikinci turda: tek mesajla veri girişinin durması, CORS, istasyon adı doğrulaması, istek boyutu); testle korunuyor.
 - **SQLite ölçeklenir mi?** Yükümüz saatte 12 satır; WAL ve tek yazıcıyla fazlasıyla yeter. Binlerce
   cihazda PostgreSQL/TimescaleDB gerekir. Sınırlamada yazılı.
 - **Edge filtresi neden 6 saatte zarar verebiliyor?** Nedenini sınamadık. Olası: filtre değeri "eksik" yapıp modelin
@@ -266,19 +265,25 @@ ağ koşullarıyla birlikte ölçmeden görünmezdi: çalışmanın üçüncü k
   zincirini göster.
 - **Rampalar kendiliğinden bitmez.** Rampa süresi dolunca değer sıfırlanana kadar sabit kalır (tasarım gereği).
   Senaryolar arasında **"Her şeyi sıfırla"**ya bas; yoksa önceki senaryonun etkisi sonrakine karışır.
-- **Canlı kontrol (6 Aralık 2026).** Yedi senaryonun hepsi canlı yığında çalıştırıldı: adımlar tetiklendi, hata yok.
-  Değerler `docs/live_demo_check.csv` dosyasında; bunlar `reports/` değil, yalnızca bir gösterim denetimidir.
+- **Canlı kontrol (6 Aralık 2026).** Yedi senaryonun hepsi canlı yığında, MQTT erişim denetimi ve API anahtarı açıkken
+  çalıştırıldı: adımlar tetiklendi, hata yok. Değerler `docs/live_demo_check.csv` dosyasında (`run` sütunu); bunlar
+  `reports/` değil, yalnızca bir gösterim denetimidir. Tablo, "▶ Planlı akışı başlat" düğmesiyle başlayan
+  güvenli koşunun değerleridir.
 
   | Senaryo | Canlı sonuç | Hipotez canlıda |
   |---|---|---|
   | `gercek_haze_replay` | uyarı 22,5 saat önceden geldi | doğrulandı (`reports/`: 22 saat) |
-  | `sensor_takilmasi` | h=6 hatası filtre kapalıyken 21,9, açıkken 92,8 µg/m³ | **çürüdü** (makalede de çürütüldü) |
+  | `sensor_takilmasi` | h=6 hatası filtre kapalıyken 50,5, açıkken 53,9 µg/m³ | **çürüdü** (makalede de çürütüldü) |
   | `cihaz_kopmasi` | en az komşu sayısı 8 | doğrulandı |
-  | `ag_bozulmasi` | teslim oranı 0,882, p95 gecikme 323 ms | doğrulandı (`reports/`: 0.88, 318 ms) |
-  | `sensor_sicramasi` | tepe tahmin kapalıyken 252,6, açıkken 279,6 | **çürüdü** canlıda (haze zemini); `reports/`'ta doğrulanmıştı |
-  | `yerel_artis` | komşu Huairou tepe tahmini 202,5 < Dongsi 269,3 | doğrulandı; "uyarı" kısmı haze'de anlamsız |
-  | `bolgesel_artis` | tüm istasyonlarda tepe tahmin 335,0 | "uyarı" haze'de anlamsız |
+  | `ag_bozulmasi` | teslim oranı 0,882, p95 gecikme 324 ms | doğrulandı (`reports/`: 0.88, 318 ms) |
+  | `sensor_sicramasi` | tepe tahmin kapalıyken 102,2, açıkken 27,2 | doğrulandı bu koşuda; ilk koşuda çürümüştü (aşağıya bak) |
+  | `yerel_artis` | komşu Huairou tepe tahmini 96,5 < Dongsi 175,4 | doğrulandı; "uyarı" kısmı haze'de anlamsız |
+  | `bolgesel_artis` | tüm istasyonlarda uyarı, tepe tahmin 306,8 | "uyarı" haze'de anlamsız |
 
+  **Canlı sonuç başlangıç anına bağlıdır.** İlk koşuda (senaryolar peş peşe, haze'in içinde) sıçrama filtresi
+  "kazanmadı" (252,6 / 279,6); planlı sırayla yapılan ikinci koşuda kazandı (102,2 / 27,2). Aynı senaryo, farklı
+  başlangıç, farklı sayı: bu yüzden geçerli sonuç `reports/`'tadır, canlı ekran yalnızca mekanizmayı gösterir.
+  Jüri "sonuç neden değişti?" derse bunu söyle.
   `sensor_takilmasi`yı dürüstçe anlat: takılma durumunda edge filtresi açıkken hata daha *kötü* çıktı. "Filtre her
   zaman kazanır" deme; makalede de bu hipotez çürütüldü.
 - Komutun kendisi MQTT'den gider (`cmd`/`ack`): kontrol yolu da IoT'nin kendi kanalı. Bu, "neden bu demo?" sorusunun cevabı.

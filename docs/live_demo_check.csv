@@ -1,11 +1,21 @@
-scenario,label,edge_filter,mae_next_6h_h6,peak_forecast_h6,min_n_neighbors,warned,lead_time_h,delivery_ratio,latency_p95_ms,expected_checked_live
-gercek_haze_replay,haze-replay,on,95.65,331.15,10,True,22.5,1.0,6.0,confirmed (warned; lead_time > 0)
-sensor_takilmasi,stuck-edge-off,off,21.87,279.60,10,True,,1.0,4.8,refuted (off 21.87 is not greater than on 92.84)
-sensor_takilmasi,stuck-edge-on,on,92.84,234.58,11,True,,1.0,7.2,reference
-cihaz_kopmasi,three-offline,on,36.78,247.93,8,True,9.5,1.0,5.0,confirmed (min_n_neighbors 8 < 11)
-ag_bozulmasi,net-degraded,on,51.30,216.01,11,True,6.0,0.882,322.95,confirmed (delivery < 0.95; p95 > 250)
-sensor_sicramasi,spike-edge-off,off,259.24,252.64,11,True,,1.0,3.85,refuted (peak 252.64 is not greater than on 279.59); warned is trivially true during haze
-sensor_sicramasi,spike-edge-on,on,21.26,279.59,10,True,,1.0,5.85,reference
-yerel_artis,local-ramp,on,175.83,269.27,11,True,,1.0,6.80,warned trivially true during haze
-yerel_artis,neighbor-huairou,on,32.38,202.50,11,True,22.0,1.0,5.0,confirmed (202.50 < 269.27)
-bolgesel_artis,regional-ramp,on,154.43,335.03,11,True,,1.0,6.0,warned trivially true during haze
+run,scenario,label,edge_filter,mae_next_6h_h6,peak_forecast_h6,min_n_neighbors,warned,lead_time_h,delivery_ratio,latency_p95_ms,expected_checked_live
+1_open_broker_sequential,gercek_haze_replay,haze-replay,on,95.65,331.15,10,True,22.5,1.0,6.0,confirmed (warned; lead_time > 0)
+1_open_broker_sequential,sensor_takilmasi,stuck-edge-off,off,21.87,279.60,10,True,,1.0,4.8,refuted (off 21.87 is not greater than on 92.84)
+1_open_broker_sequential,sensor_takilmasi,stuck-edge-on,on,92.84,234.58,11,True,,1.0,7.2,reference
+1_open_broker_sequential,cihaz_kopmasi,three-offline,on,36.78,247.93,8,True,9.5,1.0,5.0,confirmed (min_n_neighbors 8 < 11)
+1_open_broker_sequential,ag_bozulmasi,net-degraded,on,51.30,216.01,11,True,6.0,0.882,322.95,confirmed (delivery < 0.95; p95 > 250)
+1_open_broker_sequential,sensor_sicramasi,spike-edge-off,off,259.24,252.64,11,True,,1.0,3.85,refuted (peak 252.64 is not greater than on 279.59); warned is trivially true during haze
+1_open_broker_sequential,sensor_sicramasi,spike-edge-on,on,21.26,279.59,10,True,,1.0,5.85,reference
+1_open_broker_sequential,yerel_artis,local-ramp,on,175.83,269.27,11,True,,1.0,6.80,warned trivially true during haze
+1_open_broker_sequential,yerel_artis,neighbor-huairou,on,32.38,202.50,11,True,22.0,1.0,5.0,confirmed (202.50 < 269.27)
+1_open_broker_sequential,bolgesel_artis,regional-ramp,on,154.43,335.03,11,True,,1.0,6.0,warned trivially true during haze
+2_secured_planned_flow,gercek_haze_replay,haze-replay,on,95.65,331.15,10,True,22.5,1.0,5.0,confirmed (warned; lead_time > 0)
+2_secured_planned_flow,sensor_takilmasi,stuck-edge-off,off,50.49,265.59,10,True,,1.0,5.0,refuted (off 50.49 is not greater than on 53.89)
+2_secured_planned_flow,sensor_takilmasi,stuck-edge-on,on,53.89,284.15,11,True,,1.0,7.8,reference
+2_secured_planned_flow,cihaz_kopmasi,three-offline,on,36.78,247.93,8,True,9.5,1.0,5.0,confirmed (min_n_neighbors 8 < 11)
+2_secured_planned_flow,ag_bozulmasi,net-degraded,on,51.24,216.01,11,True,6.0,0.882,324.0,confirmed (delivery < 0.95; p95 > 250)
+2_secured_planned_flow,sensor_sicramasi,spike-edge-off,off,34.71,102.18,11,True,,1.0,3.85,confirmed (peak 102.18 > on 27.15); warned is trivially true during haze
+2_secured_planned_flow,sensor_sicramasi,spike-edge-on,on,7.25,27.15,11,False,,1.0,3.85,reference
+2_secured_planned_flow,yerel_artis,local-ramp,on,139.13,175.41,11,True,0.0,1.0,5.8,warned trivially true during haze
+2_secured_planned_flow,yerel_artis,neighbor-huairou,on,26.90,96.55,11,True,,1.0,5.0,confirmed (96.55 < 175.41)
+2_secured_planned_flow,bolgesel_artis,regional-ramp,on,50.24,306.83,11,True,1.0,1.0,5.0,warned trivially true during haze

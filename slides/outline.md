@@ -115,16 +115,16 @@ Toplam: yaklaşık 13,1 dakika (demo dahil) + soru-cevap.
 - Düzeltme mesaj kaybında yardımcı olmaz: kaybolan mesaj hiçbir şey duyurmaz
 - **Neden?** Sistemi ağ koşullarıyla birlikte ölçmeden bu kusur görünmezdi: bu çalışmanın K3 katkısının somut örneği.
 
-## 11. Sınırlamalar: emülasyon, referans veri, sentetik hata, tek şehir, güvenlik yok
+## 11. Sınırlamalar: emülasyon, referans veri, sentetik hata, tek şehir, şifresiz trafik
 - İz sürümlü emülasyon, saha çalışması değil; referans istasyon verisi, düşük maliyetli sensör değil
 - Hatalı girdi sentetik; tek şehir ve tek test yılı; ağ emülasyonu uygulama katmanında, tek makine
-- Komut kanalı kimlik doğrulamasız (yalnızca yerel); gerçek dağıtım TLS ve erişim denetimi ister
+- MQTT ve API giriş ister (bileşen rolleri); trafik şifresiz ve cihazlar tek rolde; gerçek dağıtım TLS ve cihaz başına kimlik ister
 - Canlı senaryolar birer kez, eşleştirilmiş koşular 3 pencere: istatistik değil, gösterim
 
 ## 12. Sonuç: tahmin ve uyarı IoT hattıyla birlikte ölçülür; 1-6 saatte işe yarar, uzun ufukta ve aşırı olaylarda yetersizdir
 - LightGBM + komşu: persistence'a göre %13.1 / %15.1 / %16.8; uyarı 1-6 saatte işe yarar
 - Kayıp ve çevrimdışı cihaz gerçek zaman davranışını belirler; ölçüm bir kusuru buldu ve düzelttirdi
-- Gelecek çalışma: gerçek düşük maliyetli sensörlerle saha testi (PMS5003 + ESP32) [R20][R1]; TLS ve erişim denetimi; GNN [R12]; aşırı olaylar için asimetrik amaç; anomali tespiti
+- Gelecek çalışma: gerçek düşük maliyetli sensörlerle saha testi (PMS5003 + ESP32) [R20][R1]; TLS ve cihaz başına kimlik; GNN [R12]; aşırı olaylar için asimetrik amaç; anomali tespiti
 - Kod, sonuçlar ve makale: github.com/furkantopcuu/airq-iot (sürüm v0.3.0)
 
 ## 13. Sorular
@@ -151,7 +151,8 @@ Toplam: yaklaşık 13,1 dakika (demo dahil) + soru-cevap.
 ## B6. Senaryo Kontrol: 10 / 11 hipotez doğrulandı, 1 çürütüldü
 - Şekil: `../reports/figures/scenarios_ab.png`, `../reports/figures/scenarios_edge.png`; tablo: `paper/tables/scenarios.md`
 
-## B7. Güvenlik: yalnızca yerel; iki denetimde bulunan açıklar düzeltildi
+## B7. Güvenlik: iki denetimde açıklar düzeltildi, MQTT ve API artık giriş istiyor
 - İlk tarama: pano HTML enjeksiyonu, ağa açık pano, API'de Host/Origin denetimi yok; `tests/unit/test_security.py`
 - İkinci denetim (canlı saldırı testi): tek mesajla veri girişinin durması, yabancı sitenin panoyu sürebilmesi (CORS), doğrulanmayan istasyon adı, sınırsız istek boyutu; `tests/unit/test_security_hardening.py`
-- Kalan sınır: MQTT anonim ve şifresiz (yalnızca yerel); `SECURITY.md`
+- Erişim denetimi: 6 bileşen rolü, rol başına konu listesi (komutu yalnızca kontrol API'si gönderir), API'de Bearer anahtarı; `tests/integration/test_mqtt_auth.py`
+- Kalan sınır: trafik şifresiz (yalnızca yerel), 12 cihaz tek rolü paylaşır; `SECURITY.md`
