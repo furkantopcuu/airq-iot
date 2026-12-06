@@ -92,7 +92,7 @@ class Ingest:
 
     def start(self, host: str, port: int) -> None:
         self._thread.start()
-        self._client = make_client("ingest")
+        self._client = make_client("ingest", role="ingest")
         self._client.on_message = self.on_message
         connect_blocking(self._client, host, port)
         self._client.subscribe(

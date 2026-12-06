@@ -26,10 +26,12 @@ import psutil
 
 from airq.devices.modes import HOUR
 from airq.env import repo_root, resolve_paths
-from airq.iot.broker import broker_reachable, start_broker
+from airq.iot import auth
+from airq.iot.broker import broker_reachable, probe_broker, start_broker
 from airq.iot.schemas import FleetControl
 from airq.pipelines.scenarios import sim_clock
 from airq.server.control import Controller
+from airq.server.control_api import ensure_token
 
 RESTART = 75  # run_demo returns this when the replay ended and --loop asks for a fresh start
 
@@ -130,7 +132,8 @@ class Stack:
 
 
 def api_args(port: int) -> list[str]:
-    return ["uvicorn", "airq.server.api:app", "--host", "127.0.0.1", "--port", str(port),
+    host = os.environ.get("AIRQ_API_HOST", "127.0.0.1")  # 0.0.0.0 only inside the Docker container
+    return ["uvicorn", "airq.server.api:app", "--host", host, "--port", str(port),
             "--log-level", "warning", "--no-server-header"]  # fmt: skip
 
 
@@ -139,7 +142,9 @@ def dashboard_args(port: int) -> list[str]:
     return [
         "streamlit", "run", str(app),
         "--server.port", str(port),
-        "--server.address", "127.0.0.1",  # the control panel has no login: loopback only
+        # the control panel has no login: loopback only (inside the Docker container 0.0.0.0, and
+        # docker-compose.yml publishes the port on the host's loopback only)
+        "--server.address", os.environ.get("AIRQ_DASHBOARD_ADDRESS", "127.0.0.1"),
         "--server.headless", "true",
         "--browser.gatherUsageStats", "false",
     ]  # fmt: skip
@@ -157,18 +162,33 @@ def flow_text(names: list[str]) -> str:
 
 
 def ensure_broker(host: str, port: int, stack_cleanup: list) -> str:
-    """Use a running broker on host:port, else start one (Mosquitto if installed, else amqtt)."""
-    if broker_reachable(host, port):
-        print(
-            f"MQTT broker bulundu: {host}:{port} (hazır olan kullanılıyor; kendi ayarları geçerli: "
-            "anonim erişim ve mesaj boyutu sınırı o broker'a bağlı)"
-        )
+    """Return host:port of a broker that enforces this run's logins (starts one if needed).
+
+    A broker already on the port is used only if it is ours (it accepts this run's role logins and
+    refuses anonymous clients). An anonymous or someone else's broker would let any local process
+    send commands, so then a private broker starts on a free port instead."""
+    state = (
+        probe_broker(host, port)
+        if auth.secret() is not None
+        else ("anonymous" if broker_reachable(host, port) else "none")
+    )
+    if state == "ours" or (state == "anonymous" and auth.secret() is None):
+        print(f"MQTT broker bulundu: {host}:{port} (hazır olan kullanılıyor)")
         return f"{host}:{port}"
+    if state in ("anonymous", "foreign"):
+        old, port = port, free_port()
+        why = (
+            "kimliksiz erişime açık" if state == "anonymous" else "başka bir kimlik bilgisi istiyor"
+        )
+        print(
+            f"{host}:{old} üzerindeki MQTT broker {why}; "
+            "bu demo kendi korumalı brokerını başlatıyor."
+        )
     proc = start_broker(host, port, "auto")
     stack_cleanup.append(proc)
     if not wait_for(lambda: broker_reachable(host, port), 20):
         raise SystemExit("MQTT broker başlatılamadı (Mosquitto kurulu mu? bkz. README).")
-    print(f"MQTT broker başlatıldı: {host}:{port}")
+    print(f"MQTT broker başlatıldı: {host}:{port}" + (" (korumalı)" if auth.secret() else ""))
     return f"{host}:{port}"
 
 
@@ -207,6 +227,8 @@ def run_demo(cfg: dict, args) -> int:
         if missing:
             raise SystemExit(explain_missing(missing))
     api_port, dash_port = args.api_port or d["api_port"], args.dashboard_port or d["dashboard_port"]
+    auth.ensure_secret()  # before any broker or child process: they all inherit it
+    ensure_token()  # the same for the API token (the dashboard sends it)
     logs = paths["db"].parent / "demo_logs"
     extra: list = []
     stack = Stack(logs)
@@ -334,7 +356,23 @@ def switch_to_demo_speed(
 
 
 def smoke(cfg: dict, hours: int = 10, speedup: float = 3600.0) -> dict:
-    """Real processes, private broker, a command through the HTTP API: does everything connect?"""
+    """Real processes, private broker, a command through the HTTP API: does everything connect?
+
+    The run's secrets (MQTT secret, API token) live in the environment only while it runs: the
+    caller's process (a test run, a notebook) must not keep them."""
+    names = (auth.SECRET_ENV, "AIRQ_API_TOKEN")
+    saved = {n: os.environ.get(n) for n in names}
+    try:
+        return _smoke(cfg, hours, speedup)
+    finally:
+        for n, v in saved.items():
+            if v is None:
+                os.environ.pop(n, None)
+            else:
+                os.environ[n] = v
+
+
+def _smoke(cfg: dict, hours: int, speedup: float) -> dict:
     missing = missing_inputs(cfg, models=False)  # the smoke test starts no predictor
     if missing:
         raise RuntimeError(explain_missing(missing))
@@ -345,6 +383,8 @@ def smoke(cfg: dict, hours: int = 10, speedup: float = 3600.0) -> dict:
     for suffix in ("", "-wal", "-shm"):
         Path(str(db_path) + suffix).unlink(missing_ok=True)
     port, api_port = free_port(), free_port()
+    auth.ensure_secret()  # the smoke test runs on the secured broker, like the demo
+    ensure_token()
     broker_proc = start_broker("127.0.0.1", port, "auto")
     bk = f"127.0.0.1:{port}"
     stack = Stack(work, {"AIRQ_DB": str(db_path), "AIRQ_BROKER": bk,
@@ -367,7 +407,12 @@ def smoke(cfg: dict, hours: int = 10, speedup: float = 3600.0) -> dict:
             raise RuntimeError("stations never appeared in the database")
         body = {"target": "Dongsi", "variables": ["pm25"], "mode": "manual",
                 "params": {"value": 300}, "duration_h": 3, "label": "smoke"}  # fmt: skip
-        resp = httpx.post(f"{base}/control/device", json=body, timeout=10)
+        resp = httpx.post(
+            f"{base}/control/device",
+            json=body,
+            timeout=10,
+            headers={"Authorization": f"Bearer {os.environ['AIRQ_API_TOKEN']}"},
+        )
         result["command_status"], result["command_ok"] = resp.status_code, resp.json().get("ok")
         stack.procs["fleet"].wait(timeout=60)
         if not wait_for(lambda: _count_300(base) >= 1, 15):

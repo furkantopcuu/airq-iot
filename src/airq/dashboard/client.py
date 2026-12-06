@@ -33,7 +33,10 @@ class ApiClient:
     def post(self, path: str, body: dict | None = None) -> Any:
         """POST JSON (Senaryo Kontrol). Refusals (422 / 504 ...) raise ApiError with the reason."""
         try:
-            resp = self._http.post(f"{self.base_url}{path}", json=body or {})
+            headers = {}
+            if os.environ.get("AIRQ_API_TOKEN"):  # the demo gives the dashboard this run's token
+                headers["Authorization"] = f"Bearer {os.environ['AIRQ_API_TOKEN']}"
+            resp = self._http.post(f"{self.base_url}{path}", json=body or {}, headers=headers)
         except httpx.HTTPError as exc:
             raise ApiError(f"API'ye ulaşılamıyor ({self.base_url}): {exc}") from exc
         if resp.status_code >= 400:

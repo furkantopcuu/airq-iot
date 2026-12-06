@@ -90,3 +90,10 @@ def test_speed_presets_and_payload():
         except ValueError:
             continue
         raise AssertionError(bad)
+
+
+def test_flow_start_steps_resume_only_when_the_demo_is_waiting():
+    waiting = ctl.flow_start_steps(paused=True)
+    assert waiting[0] == ("/control/scenario/gercek_haze_replay", None)
+    assert waiting[1] == ("/control/fleet", {"action": "resume"})
+    assert ctl.flow_start_steps(paused=False) == [("/control/scenario/gercek_haze_replay", None)]

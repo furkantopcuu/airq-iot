@@ -46,7 +46,7 @@ class Controller:
         self.host, self.port = host, port
         self._acks: dict[str, list[Ack]] = {}
         self._cv = threading.Condition()
-        self._client = make_client(client_id)
+        self._client = make_client(client_id, role="control")
         self._client.on_message = self._on_ack
 
     def start(self) -> None:

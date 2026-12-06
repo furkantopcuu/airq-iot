@@ -215,7 +215,7 @@ def run_fleet(
 
 
 def _start_controller(ctl: FleetController, host: str, port: int):
-    client = make_client("fleet-controller")
+    client = make_client("fleet-controller", role="fleet")
 
     @guarded
     def on_message(c, _u, msg):

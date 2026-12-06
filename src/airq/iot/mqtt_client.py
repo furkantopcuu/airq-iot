@@ -8,6 +8,8 @@ import threading
 
 import paho.mqtt.client as mqtt
 
+from airq.iot import auth
+
 log = logging.getLogger("airq.mqtt")
 MAX_PAYLOAD_BYTES = 256 * 1024  # nothing in this system sends a message anywhere near this size
 
@@ -37,9 +39,16 @@ def make_client(
     client_id: str,
     lwt: tuple[str, str, int, bool] | None = None,
     keepalive_s: int = 30,
+    role: str | None = None,
 ) -> mqtt.Client:
-    """Create a client. `lwt` = (topic, payload, qos, retain) is the last-will message."""
+    """Create a client. `lwt` = (topic, payload, qos, retain) is the last-will message.
+
+    `role` is the component's identity at the broker (airq.iot.auth.ROLES); its login is derived
+    from AIRQ_MQTT_SECRET. Without a secret the client connects anonymously."""
     client = mqtt.Client(callback_api_version=mqtt.CallbackAPIVersion.VERSION2, client_id=client_id)
+    creds = auth.credentials(role)
+    if creds is not None:
+        client.username_pw_set(*creds)
     client.reconnect_delay_set(min_delay=1, max_delay=10)
     client._keepalive_s = keepalive_s  # remembered for connect_blocking()
     if lwt is not None:
@@ -68,7 +77,10 @@ def connect_blocking(
     rc = result["rc"]
     if getattr(rc, "is_failure", False):
         client.loop_stop()
-        raise ConnectError(f"Connection refused: {rc}")
+        hint = (
+            f" (set {auth.SECRET_ENV}: the broker wants a login)" if "uthorized" in str(rc) else ""
+        )
+        raise ConnectError(f"Connection refused: {rc}{hint}")
     return client
 
 

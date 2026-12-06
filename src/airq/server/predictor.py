@@ -283,7 +283,7 @@ def run(
         cooldown_h=cfg["warning"]["cooldown_h"], quantiles=quantiles,
     )  # fmt: skip
     con = db.connect(db_path)
-    client = make_client("predictor")
+    client = make_client("predictor", role="predictor")
 
     @guarded
     def on_message(_c, _u, msg):

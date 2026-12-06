@@ -68,6 +68,18 @@ def scenario_title(name: str) -> str:
     return SCENARIO_TITLES.get(name, name)
 
 
+FLOW_FIRST = "gercek_haze_replay"  # the planned flow starts with the real haze episode
+
+
+def flow_start_steps(paused: bool) -> list[tuple[str, dict | None]]:
+    """What "Planlı akışı başlat" sends: the haze scenario first, then (if the demo is waiting
+    after the warm-up) the resume, so the episode cannot be missed by a late click."""
+    steps: list[tuple[str, dict | None]] = [(f"/control/scenario/{FLOW_FIRST}", None)]
+    if paused:
+        steps.append(("/control/fleet", {"action": "resume"}))
+    return steps
+
+
 def haze_is_over(name: str, sim_now: str | None) -> bool:
     """True when the haze replay is started after the episode it is meant to show."""
     return name == "gercek_haze_replay" and bool(sim_now) and sim_now >= HAZE_ONSET
@@ -96,6 +108,8 @@ def friendly_error(text: str) -> str:
         return "Bir senaryo hâlâ sürüyor: bitmesini bekle ya da 'Her şeyi sıfırla'."
     if "broker not reachable" in low or " 503 " in low:
         return "MQTT broker'a ulaşılamıyor: komut gönderilemedi."
+    if " 401 " in low or "api anahtar" in low:
+        return "Komut yetkisiz: API anahtarı eksik. Demoyu fullbaslat.ps1 ile yeniden başlat."
     if "unknown station" in low:
         return "Bilinmeyen istasyon adı."
     return text if len(text) <= 220 else text[:217] + "..."

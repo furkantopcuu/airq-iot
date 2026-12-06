@@ -5,10 +5,14 @@
 This is a research / teaching project (trace-driven emulation of an IoT air-quality network), not a
 production service. In particular:
 
-- The **command channel** (`airq/cmd/*`, `/control/*` API endpoints) has **no authentication** and is
-  meant for `localhost` only. A real deployment needs MQTT ACLs and TLS; the broker and the API must
-  not be exposed to an untrusted network.
-- The MQTT broker is configured anonymously and without TLS (`configs/mosquitto.conf`).
+- The traffic is **not encrypted** (no TLS) and everything is meant for `localhost` only. The broker,
+  the API and the dashboard must not be exposed to an untrusted network; a real deployment also
+  needs TLS and per-device credentials.
+- **Access control** (added 2026-12): the MQTT broker and the control API now require a login, see
+  "Access control" below. All 12 virtual devices share one MQTT role, so one device could still
+  publish under another station's name.
+- `configs/mosquitto.conf` is the anonymous configuration for manual development only; the demo
+  and the tests start their own broker and use the access control below.
 - The project needs **no API key, token or `.env` file** at all. Its only outbound traffic is the
   dataset download and the checksum-verified release download. Secret files (`.env*`, `*.pem`,
   `*.key`, `credentials*`) are git-ignored, and a scan of the full history found none.
@@ -28,6 +32,24 @@ production service. In particular:
 - **Static checks in CI:** `bandit` (medium severity and up), `pip-audit`, `detect-secrets`
   (pre-commit), a repository scan for secret patterns, personal paths and unsafe constructs
   (`shell=True`, `eval`, `pickle`, `verify=False`), and Dependabot.
+
+## Access control (MQTT roles and API token)
+
+- **MQTT:** the demo creates a random secret per run (`AIRQ_MQTT_SECRET`, in the process environment
+  only: never on a command line, in a log or in the repository). The broker (Mosquitto with hashed
+  password file and ACL file, or the amqtt fallback with the same rules) accepts only six logins,
+  one per component: `device`, `fleet`, `edge`, `ingest`, `predictor`, `control`. Each may publish
+  and subscribe to a short topic list (`src/airq/iot/auth.py`), so for example only `control` can
+  send commands, only `edge` can publish cleaned telemetry and only `predictor` can publish
+  warnings. Anonymous clients, unknown users and logins from another run are refused.
+- **A broker that is already running** on the port is used only if it enforces this run's logins.
+  An anonymous or foreign one (for example a development Mosquitto on 1883) is left alone and the
+  demo starts its own secured broker on a free port.
+- **API:** every state-changing endpoint (`POST /control/*`) needs `Authorization: Bearer <token>`
+  (`AIRQ_API_TOKEN`, random per run, handed to the dashboard). Reads stay open on loopback.
+- `AIRQ_MQTT_ANONYMOUS=1` switches both off for development. Tests:
+  `tests/unit/test_mqtt_roles.py`, `tests/integration/test_mqtt_auth.py` (both brokers),
+  `tests/unit/test_control_api.py`.
 
 ## Security audit 2026-12-06 (and what was fixed)
 
@@ -53,10 +75,10 @@ kept fixed by `tests/unit/test_security_hardening.py`:
   limits entries and size, CI actions are pinned to commit SHAs with read-only token permissions,
   tool versions in CI are pinned, CodeQL runs weekly.
 
-Still true after the audit: the MQTT broker is anonymous and unencrypted (loopback only), and the
-control channel has no login. If the demo finds a broker already running on the port it uses that
-one with its own settings (the demo says so). Never expose the broker, the API or the dashboard to
-a network.
+At the time of the audit the broker was anonymous and the control channel had no login; both are
+closed by the access control above. Still true: the traffic is unencrypted (loopback only), the
+dashboard itself has no login, and the devices share one MQTT role. Never expose the broker, the
+API or the dashboard to a network.
 
 ## Reporting a vulnerability
 

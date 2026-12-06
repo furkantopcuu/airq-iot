@@ -220,3 +220,81 @@ def test_scorecard_endpoint_labels_its_reference(stack, tmp_path):
     assert body["rows"] == [] and body["reference"] is None
     client2, _ = stack(truth=None)
     assert client2.get("/control/active").json()["sim_now"] == T0.isoformat()
+
+
+# --- API token: every POST needs it when AIRQ_API_TOKEN is set ------------------------------------
+WRITES = [
+    ("/control/device", DEVICE),
+    ("/control/fleet", {"action": "pause"}),
+    ("/control/network", {"target": "all", "reset": True}),
+    ("/control/edge", {"filter": "off"}),
+    ("/control/reset", None),
+    ("/control/scenario/ag_bozulmasi", None),
+]
+READS = ["/control/active", "/control/scenarios", "/control/scenario", "/control/scorecard"]
+
+
+@pytest.mark.parametrize(("path", "body"), WRITES)
+def test_token_protects_every_write(stack, monkeypatch, path, body):
+    monkeypatch.setenv("AIRQ_API_TOKEN", "tok-123")
+    client, ctl = stack()
+    for headers in ({}, {"Authorization": "Bearer wrong"}, {"Authorization": "tok-123"},
+                    {"Authorization": "Basic dG9rLTEyMw=="}):  # fmt: skip
+        r = client.post(path, json=body, headers=headers)
+        assert r.status_code == 401, (path, headers)
+        assert r.headers["www-authenticate"] == "Bearer"
+    assert ctl.sent == []  # nothing reached the MQTT side
+
+
+@pytest.mark.parametrize(("path", "body"), WRITES)
+def test_the_right_token_is_accepted(stack, monkeypatch, path, body):
+    monkeypatch.setenv("AIRQ_API_TOKEN", "tok-123")
+    client, _ = stack()
+    r = client.post(path, json=body, headers={"Authorization": "Bearer tok-123"})
+    assert r.status_code != 401, (path, r.text)
+
+
+@pytest.mark.parametrize("path", READS)
+def test_reads_stay_open(stack, monkeypatch, path):
+    monkeypatch.setenv("AIRQ_API_TOKEN", "tok-123")
+    client, _ = stack()
+    assert client.get(path).status_code == 200
+
+
+def test_without_a_token_the_api_is_open(stack, monkeypatch):
+    monkeypatch.delenv("AIRQ_API_TOKEN", raising=False)
+    client, _ = stack()
+    assert client.post("/control/device", json=DEVICE).status_code == 200
+
+
+def test_ensure_token_is_per_run_and_can_be_switched_off(monkeypatch):
+    from airq.server.control_api import ensure_token
+
+    monkeypatch.delenv("AIRQ_API_TOKEN", raising=False)
+    monkeypatch.delenv("AIRQ_MQTT_ANONYMOUS", raising=False)
+    token = ensure_token()
+    assert token and len(token) >= 24 and ensure_token() == token
+    monkeypatch.delenv("AIRQ_API_TOKEN")
+    monkeypatch.setenv("AIRQ_MQTT_ANONYMOUS", "1")
+    assert ensure_token() is None
+
+
+def test_dashboard_client_sends_the_token(monkeypatch):
+    import httpx
+
+    from airq.dashboard.client import ApiClient
+
+    seen = {}
+
+    def handler(request):
+        seen["auth"] = request.headers.get("authorization")
+        return httpx.Response(200, json={"ok": True})
+
+    api = ApiClient("http://x")
+    api._http = httpx.Client(transport=httpx.MockTransport(handler))
+    monkeypatch.setenv("AIRQ_API_TOKEN", "tok-9")
+    api.post("/control/reset")
+    assert seen["auth"] == "Bearer tok-9"
+    monkeypatch.delenv("AIRQ_API_TOKEN")
+    api.post("/control/reset")
+    assert seen["auth"] is None

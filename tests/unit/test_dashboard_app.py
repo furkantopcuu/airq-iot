@@ -222,3 +222,12 @@ def test_scenario_can_be_started_from_the_panel(live_api):
     at.button(key="ctl_run_scenario").click().run()
     assert not at.exception and any("Senaryo başladı" in x.value for x in at.success)
     at.button(key="ctl_reset").click().run()  # stops the player
+
+
+def test_planned_flow_button_starts_the_haze_scenario(live_api):
+    at = _run(live_api)
+    at.button(key="ctl_reset").click().run()  # nothing running from an earlier test
+    at.button(key="ctl_flow").click().run()
+    assert not at.exception and any("Senaryo başladı" in x.value for x in at.success)
+    assert any("Gerçek haze" in x.value for x in at.success)
+    at.button(key="ctl_reset").click().run()

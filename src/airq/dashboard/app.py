@@ -169,6 +169,33 @@ def fleet_state() -> dict:
         return {}
 
 
+def flow_button(by_name: dict) -> None:
+    """One click for the planned flow: the haze scenario, then ▶ Devam if the demo is waiting."""
+    if ctl.FLOW_FIRST not in by_name:
+        return
+    state = fleet_state()
+    paused = bool((state.get("fleet") or {}).get("paused"))
+    scn = state.get("scenario") or {}
+    running = bool(scn.get("name")) and not scn.get("done")
+    over = ctl.haze_is_over(ctl.FLOW_FIRST, state.get("sim_now"))
+    blocked = bool(warmup_left()) or running or over
+    if st.button(
+        "▶ Planlı akışı başlat",
+        key="ctl_flow",
+        type="primary",
+        use_container_width=True,
+        disabled=blocked,
+        help="Gerçek haze senaryosunu başlatır ve demo bekliyorsa devam ettirir. "
+        "Sonra sırayla 2, 3 ve 4. senaryoyu seç.",
+    ):
+        for path, body in ctl.flow_start_steps(paused):
+            send(path, body)
+            if not st.session_state.get("ctl_result", (True, ""))[0]:
+                break
+        st.rerun()
+    st.caption("Planlı akış: önce bu düğme (haze), sonra aşağıdan 2 · 3 · 4. senaryoyu seç.")
+
+
 def scenario_section() -> None:
     """Preset scenarios; redraws itself so that it unlocks when the warm-up ends."""
     try:
@@ -179,6 +206,7 @@ def scenario_section() -> None:
     if not scenarios:
         return
     by_name = {s["name"]: s for s in scenarios}
+    flow_button(by_name)
     name = st.selectbox(
         "Senaryo",
         ctl.scenario_order(list(by_name)),

@@ -144,7 +144,7 @@ def run(
     """Connect to the broker and run the gateway until `stop` is set."""
     stop = stop or threading.Event()
     gw = EdgeGateway(params, filter_on)
-    client = make_client("edge-gateway")
+    client = make_client("edge-gateway", role="edge")
 
     cmd_topic = topics.topic(topics.CMD_EDGE)
 

@@ -61,7 +61,9 @@ class VirtualSensor:
     def connect(self) -> None:
         status = topics.topic(topics.STATUS, self.station)
         self.client = make_client(
-            self.device_id, lwt=(status, topics.OFFLINE, topics.STATUS.qos, topics.STATUS.retained)
+            self.device_id,
+            lwt=(status, topics.OFFLINE, topics.STATUS.qos, topics.STATUS.retained),
+            role="device",
         )
         self.client.on_message = self._on_message
         connect_blocking(self.client, self.host, self.port)

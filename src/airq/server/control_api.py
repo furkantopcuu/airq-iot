@@ -5,18 +5,23 @@ POST /control/scenario/{name}             play a scenario on the running stack (
 POST /control/reset                       drop every intervention, network emulation, edge filter
 GET  /control/active | /control/scorecard | /control/scenarios | /control/scenario
 
-No authentication (localhost only, spec 9.7): a real deployment needs MQTT ACLs + TLS.
+Access: the endpoints that change anything (every POST) need `Authorization: Bearer <token>` when
+the environment variable AIRQ_API_TOKEN is set (the demo sets a random one per run and hands it to
+the dashboard). The reads stay open. Without a token the API is open, as in the tests; it listens
+on localhost only (spec 9.7) and a real deployment also needs TLS.
 """
 
+import hmac
 import json
 import os
+import secrets
 import sqlite3
 import threading
 from pathlib import Path
 from typing import Annotated, Any
 
 import pandas as pd
-from fastapi import Body, Depends, FastAPI, HTTPException
+from fastapi import Body, Depends, FastAPI, Header, HTTPException
 
 from airq.iot.schemas import ALL_TARGET
 from airq.scenarios.player import PlayerThread, ScenarioPlayer
@@ -26,9 +31,35 @@ from airq.server.control import Controller
 from airq.server.scorecard import intervention_rows, scorecard
 from airq.server.truth import Truth
 
+TOKEN_ENV = "AIRQ_API_TOKEN"
 ACK_TIMEOUT_S = 3.0
 CONTROL_SLOTS = 8  # control calls that may wait for acks at the same time
 DEVICE_MODES_ACTIVE = ("manual", "offset", "scale", "ramp", "perturb", "offline")
+
+
+def ensure_token() -> str | None:
+    """Make sure this run has an API token (the caller starts the API and the dashboard after it).
+
+    AIRQ_MQTT_ANONYMOUS=1 (development) switches the token off as well."""
+    if os.environ.get("AIRQ_MQTT_ANONYMOUS", "") == "1":
+        return None
+    if not os.environ.get(TOKEN_ENV):
+        os.environ[TOKEN_ENV] = secrets.token_urlsafe(24)
+    return os.environ[TOKEN_ENV]
+
+
+def require_token(authorization: Annotated[str | None, Header()] = None) -> None:
+    """Dependency of every route that changes something: 401 unless the Bearer token matches."""
+    token = os.environ.get(TOKEN_ENV)
+    if not token:
+        return
+    given = (authorization or "").encode()
+    if not hmac.compare_digest(given, f"Bearer {token}".encode()):
+        raise HTTPException(401, "API anahtarı gerekli (Authorization: Bearer ...)",
+                            headers={"WWW-Authenticate": "Bearer"})  # fmt: skip
+
+
+writes = [Depends(require_token)]
 
 
 def active_state(rows: list[dict], sim_now: str | None) -> dict:
@@ -190,25 +221,25 @@ def register(app: FastAPI, hub: ControlHub, get_con) -> None:
         n = con.execute("SELECT COUNT(*) FROM device_status WHERE status='online'").fetchone()[0]
         return max(int(n), 1)
 
-    @app.post("/control/device")
+    @app.post("/control/device", dependencies=writes)
     def control_device(body: body_t, con: con_dep):
         msg = build("device", body)
         expect = online_count(con) if msg.target == ALL_TARGET else 1
         return send(msg, expect)
 
-    @app.post("/control/fleet")
+    @app.post("/control/fleet", dependencies=writes)
     def control_fleet(body: body_t):
         return send(build("fleet", body))
 
-    @app.post("/control/network")
+    @app.post("/control/network", dependencies=writes)
     def control_network(body: body_t):
         return send(build("network", body))
 
-    @app.post("/control/edge")
+    @app.post("/control/edge", dependencies=writes)
     def control_edge(body: body_t):
         return send(build("edge", body))
 
-    @app.post("/control/reset")
+    @app.post("/control/reset", dependencies=writes)
     def control_reset():
         hub.stop_player()
         out = {"fleet": send(build("fleet", {"action": "reset", "label": "reset"}))}
@@ -231,7 +262,7 @@ def register(app: FastAPI, hub: ControlHub, get_con) -> None:
             for s in hub.scenarios().values()
         ]  # fmt: skip
 
-    @app.post("/control/scenario/{name}")
+    @app.post("/control/scenario/{name}", dependencies=writes)
     def run_scenario(name: str, con: con_dep):
         scenarios = hub.scenarios()
         if name not in scenarios:

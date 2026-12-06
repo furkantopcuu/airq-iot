@@ -202,5 +202,5 @@ def test_control_posts_from_a_foreign_origin_are_refused_csrf(client):
 
 def test_the_security_policy_names_the_known_limits():
     text = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
-    for must in ("no authentication", "localhost", "private vulnerability reporting"):
-        assert must in text or must.replace("no ", "**no ") in text
+    for must in ("not encrypted", "Access control", "localhost", "private vulnerability reporting"):
+        assert must in text, must  # the remaining limits stay stated: no TLS, shared device role

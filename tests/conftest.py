@@ -12,6 +12,14 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+@pytest.fixture(autouse=True)
+def _keep_run_secrets_out_of_other_tests(monkeypatch):
+    """The demo puts a per-run MQTT secret and API token into os.environ; a test that runs it
+    in-process must not leave them behind (they would lock later tests out of the API)."""
+    for name in ("AIRQ_MQTT_SECRET", "AIRQ_API_TOKEN", "AIRQ_MQTT_ANONYMOUS"):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture(scope="session", params=["amqtt", "mosquitto"])
 def broker(request):
     """A private broker on a free port; tests marked `broker` run on every available broker."""

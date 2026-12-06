@@ -162,7 +162,7 @@ def test_the_control_client_subscribes_again_after_a_reconnect(monkeypatch):
             self.subs.append(topic)
 
     fake = FakeClient()
-    monkeypatch.setattr("airq.server.control.make_client", lambda _id: fake)
+    monkeypatch.setattr("airq.server.control.make_client", lambda _id, **_kw: fake)
     monkeypatch.setattr("airq.server.control.connect_blocking", lambda *a, **k: None)
     Controller("127.0.0.1", 1).start()
     assert len(fake.subs) == 1
