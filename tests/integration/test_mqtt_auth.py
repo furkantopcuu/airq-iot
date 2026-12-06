@@ -34,7 +34,7 @@ def secured(request):
         pytest.skip("Mosquitto is not installed")
     saved = {k: os.environ.get(k) for k in (auth.SECRET_ENV, auth.ANONYMOUS_ENV)}
     os.environ.pop(auth.ANONYMOUS_ENV, None)
-    os.environ[auth.SECRET_ENV] = "test-secret-" + kind
+    os.environ[auth.SECRET_ENV] = "test-secret-" + kind  # pragma: allowlist secret
     port = _free_port()
     proc = start_broker("127.0.0.1", port, kind)
     try:

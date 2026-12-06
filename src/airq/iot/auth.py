@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 
-SECRET_ENV = "AIRQ_MQTT_SECRET"
+SECRET_ENV = "AIRQ_MQTT_SECRET"  # pragma: allowlist secret
 ANONYMOUS_ENV = "AIRQ_MQTT_ANONYMOUS"
 
 
