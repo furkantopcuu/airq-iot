@@ -199,6 +199,10 @@ ağ koşullarıyla birlikte ölçmeden görünmezdi: çalışmanın üçüncü k
 - **Edge filtresi neden 6 saatte zarar verebiliyor?** Nedenini sınamadık. Olası: filtre değeri "eksik" yapıp modelin
   kullanabileceği bilgiyi kaldırıyor; bir sıçrama gerçek bilgi de olabilir. Eşleştirilmiş koşular yalnızca
   3 pencere: gösterim, kesin sonuç değil.
+- **Demo verisi neden rastgele üretilmiyor?** Rastgele veri, modelin öğrendiği ilişkileri (komşu istasyonlar, günlük
+  döngü, haze'in yayılışı) taşımaz; tahmin anlamsız çıkar ve "gerçek ölçüm oynatıyoruz" iddiamız kalkar. Ayrıca
+  haze gibi gerçek bir olayda uyarının önceden gelmesini ancak gerçek veriyle gösterebiliriz. Rastgele veri yalnızca
+  boru hattının çalıştığını gösterir, tahmin kalitesini göstermez.
 - **Colab?** Kapsam dışı; kod yolları durur ama Colab'da doğrulanmadığı için desteklediğimizi iddia etmiyoruz.
 
 ---
@@ -255,6 +259,28 @@ ağ koşullarıyla birlikte ölçmeden görünmezdi: çalışmanın üçüncü k
 - Jüri isterse: istasyon + değer seç (örneğin "Dongsi PM2.5 6 saatte 300'e çıksın"); geçersiz değer reddedilir; "Sıfırla" temiz duruma döner.
 - Demo çökerse sırayla: `python -m scripts.demo --offline` → `docs/assets/demo_dashboard.gif` → `slides/demo_screens/` →
   `slides/demo_backup.mp4`. Panik yok: "yedek kayıtlı koşuyu gösteriyorum" de.
+- **Canlı ekran "mekanizma gösterimi"dir, kanıt değil.** Demo gerçek haze döneminde (Aralık 2016) başlıyor; istasyonlar
+  zaten uyarı eşiğinin üstünde. Bu yüzden "uyarı çıktı" canlıda her zaman doğru çıkar ve ekstra senaryolarda
+  (sıçrama, yerel/bölgesel artış) filtre açık/kapalı karşılaştırması anlamlı olmaz. Hipotezlerin geçerli sonucu
+  `reports/` altındaki kontrollü koşulardan gelir; canlı ekranda "komut gitti, cihaz uyguladı, tahmin tepki verdi"
+  zincirini göster.
+- **Rampalar kendiliğinden bitmez.** Rampa süresi dolunca değer sıfırlanana kadar sabit kalır (tasarım gereği).
+  Senaryolar arasında **"Her şeyi sıfırla"**ya bas; yoksa önceki senaryonun etkisi sonrakine karışır.
+- **Canlı kontrol (6 Aralık 2026).** Yedi senaryonun hepsi canlı yığında çalıştırıldı: adımlar tetiklendi, hata yok.
+  Değerler `docs/live_demo_check.csv` dosyasında; bunlar `reports/` değil, yalnızca bir gösterim denetimidir.
+
+  | Senaryo | Canlı sonuç | Hipotez canlıda |
+  |---|---|---|
+  | `gercek_haze_replay` | uyarı 22,5 saat önceden geldi | doğrulandı (`reports/`: 22 saat) |
+  | `sensor_takilmasi` | h=6 hatası filtre kapalıyken 21,9, açıkken 92,8 µg/m³ | **çürüdü** (makalede de çürütüldü) |
+  | `cihaz_kopmasi` | en az komşu sayısı 8 | doğrulandı |
+  | `ag_bozulmasi` | teslim oranı 0,882, p95 gecikme 323 ms | doğrulandı (`reports/`: 0.88, 318 ms) |
+  | `sensor_sicramasi` | tepe tahmin kapalıyken 252,6, açıkken 279,6 | **çürüdü** canlıda (haze zemini); `reports/`'ta doğrulanmıştı |
+  | `yerel_artis` | komşu Huairou tepe tahmini 202,5 < Dongsi 269,3 | doğrulandı; "uyarı" kısmı haze'de anlamsız |
+  | `bolgesel_artis` | tüm istasyonlarda tepe tahmin 335,0 | "uyarı" haze'de anlamsız |
+
+  `sensor_takilmasi`yı dürüstçe anlat: takılma durumunda edge filtresi açıkken hata daha *kötü* çıktı. "Filtre her
+  zaman kazanır" deme; makalede de bu hipotez çürütüldü.
 - Komutun kendisi MQTT'den gider (`cmd`/`ack`): kontrol yolu da IoT'nin kendi kanalı. Bu, "neden bu demo?" sorusunun cevabı.
 
 ---
