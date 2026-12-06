@@ -249,7 +249,7 @@ ağ koşullarıyla birlikte ölçmeden görünmezdi: çalışmanın üçüncü k
 ## 7. Demo sırasında bilmen gerekenler
 
 - Başlat: `fullbaslat.ps1`'e sağ tık > Run with PowerShell (ortamı kurar, açık demoyu kapatır, broker, edge, ingest, tahmin, filo, API ve panoyu açar; Ctrl+C hepsini kapatır). Elle: `python -m scripts.demo`.
-- Isınma (yaklaşık 1 dakika) bitince demo **duraklar**. Önce "1 · Gerçek haze olayı" senaryosunu çalıştır, sonra **▶ Devam**'a bas. Haze yaklaşık 1 dakika içinde başlar; bu pencere kaçarsa `fullbaslat.ps1` ile yeniden başlat.
+- Isınma (yaklaşık 1 dakika) bitince demo **duraklar**. **▶ Planlı akışı başlat** düğmesine bas: haze senaryosunu başlatır ve bekleyen demoyu kendisi devam ettirir. Haze yaklaşık 1 dakika içinde başlar; pencere kaçarsa `fullbaslat.ps1` ile yeniden başlat.
 - Planlı akış (yaklaşık 3 dakika), her senaryonun hipotezi önceden yazıldı:
   1. `gercek_haze_replay`: gerçek haze olayında uyarı epizottan **22 saat önce** gelir.
   2. `sensor_takilmasi`: sensör takılır; edge kapalıyken zarar, açıkken filtre.
