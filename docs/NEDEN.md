@@ -251,7 +251,8 @@ Her giriş bileşen yazılırken eklenir (TALIMAT §0.10). Format:
 
 ### Makale sayılarını koddan üretmek (`make_paper_numbers`, `check_paper`)
 - Ne: Makale metnindeki her sonuç sayısı bir LaTeX makrosudur (`
-RmseMtwobHOne`); makrolar `paper/numbers.tex` dosyasına `reports/tables/*.csv` hücrelerinden üretilir ve `paper/NUMBERS.md` her makroyu dosya, satır seçici ve sütunla eşler. `check_paper` LaTeX kurulu olmadan tanımsız makro, eksik kaynak, kırık `ef` ve özet uzunluğunu denetler.
+RmseMtwobHOne`); makrolar `paper/numbers.tex` dosyasına `reports/tables/*.csv` hücrelerinden üretilir ve `paper/NUMBERS.md` her makroyu dosya, satır seçici ve sütunla eşler. `check_paper` LaTeX kurulu olmadan tanımsız makro, eksik kaynak, kırık `
+ef` ve özet uzunluğunu denetler.
 - Neden: Elle yazılan her sayı bir yanlış yazım ve sonuçla makale arasında kopma riskidir (TALIMAT §11.4). Sonuç yeniden üretilirse makale sayıları da değişir; bir test, `numbers.tex`'in `reports/` ile eşit olduğunu denetler. Yazım sırasında bu yolla, taslağın bir iddiasını (kenar filtresinin "geri kazanım" yüzdesi) tablodaki 1 ondalıklı değerle uyuşmayacak biçimde yuvarlamam yakalandı.
 - Alternatifler ve neden seçilmedi: Sayıları elle yazıp sonra kontrol etmek (kontrol unutulur), tabloların yanında metni de üretmek (metin yazımı için fazla katı).
 - Projede nerede: `scripts/make_paper_numbers.py`, `scripts/check_paper.py`, `paper/numbers.tex`, `paper/NUMBERS.md`, `tests/unit/test_paper.py`
@@ -283,11 +284,27 @@ RmseMtwobHOne`); makrolar `paper/numbers.tex` dosyasına `reports/tables/*.csv` 
 - Neden: Komut kanalı kimlik doğrulamasızdır (bilinen sınırlama), bu yüzden tek koruma onu dış dünyaya açmamaktır. Güvenlik denetimi gerçek açıklar buldu: pano MQTT'den gelen metni HTML'e ham basıyordu (XSS), Streamlit ağa açık dinleyebiliyordu, API'de Host/Origin denetimi yoktu; üçü düzeltildi ve testlerle (`tests/unit/test_security.py`) korunuyor. Tam geçmiş taramasında hiçbir zaman gizli anahtar ya da `.env` commit'lenmediği görüldü.
 - Alternatifler ve neden seçilmedi: Tam kimlik doğrulama ve TLS (bu proje yerel bir öğretim sistemi; gerçek dağıtım için gelecek çalışma), güvenliği hiç ele almamak (jüri sorusu ve gerçek açıklar).
 - Projede nerede: `src/airq/server/api.py`, `src/airq/dashboard/data.py`, `.streamlit/config.toml`, `SECURITY.md`, `tests/unit/test_security.py`
-- Sunumda tek cümle: Sistem kimlik doğrulamasız olduğu için yalnızca yerel makineye açık; bunu testle koruyoruz ve bir güvenlik taramasında bulduğumuz üç açığı düzelttik.
+- İkinci denetim (2026-12-06, canlı saldırı testi; ayrıntı `SECURITY.md`): tek bir mesajla veri girişinin durması, `enableCORS = false` yüzünden başka bir sitenin panoyu sürebilmesi, doğrulanmayan istasyon adı ve sınırsız istek boyutu bulundu ve düzeltildi (`tests/unit/test_security_hardening.py`).
+- Sunumda tek cümle: Sistem kimlik doğrulamasız olduğu için yalnızca yerel makineye açık; bunu testle koruyoruz ve iki güvenlik denetiminde bulduğumuz açıkları düzelttik.
+
+### Girdi doğrulaması ve kaynak sınırları (MQTT ve API)
+- Ne: İstasyon, cihaz ve komut kimlikleri katı bir alfabeyle (`[A-Za-z0-9_-]`, en çok 40 karakter) sınırlıdır; süre, hız, gecikme ve `seq` için aralıklar vardır; her MQTT mesajı kendi hata korumasında işlenir; API istek gövdesi 64 KB ile, eşzamanlı kontrol çağrısı 8 ile, broker mesajı 256 KB ile, edge istasyon durumu 200 ile sınırlıdır.
+- Neden: Ağdan gelen her şey güvenilmezdir. Canlı saldırı testinde tek bir mesaj (1e12 saatlik süre, çok büyük `seq`, iç içe JSON) `ingest`in tek yazıcı iş parçacığını sessizce öldürdü: süreç açık görünüyor ama veri akmıyordu. Şema düzeyinde doğrulama kötü girdiyi kapıda reddeder; hata koruması ise bilinmeyen bir hatanın tüm sistemi durdurmasını engeller.
+- Alternatifler ve neden seçilmedi: Yalnızca `try/except` (kötü veri veritabanına girer, pano bozulur), kimlik doğrulama (gerçek dağıtım için gelecek çalışma), hız sınırlayıcı (yerel kullanımda gerekmedi).
+- Projede nerede: `src/airq/iot/schemas.py`, `src/airq/iot/mqtt_client.py`, `src/airq/server/ingest.py`, `src/airq/server/api.py`, `src/airq/edge/gateway.py`, `tests/unit/test_security_hardening.py`
+- Sunumda tek cümle: Ağdan gelen hiçbir şeye güvenmiyoruz: katı şema ve sınırlar var, tek bir kötü mesaj sistemi durduramıyor; bunu canlı saldırı testiyle denedik.
+
+### Demo akışı: tek komutla başlatma, duraklama, döngü
+- Ne: `fullbaslat.ps1` ortamı kurar, açık demoyu kapatır ve demoyu baştan açar; model ısındıktan sonra demo duraklar ve sunan "Devam"a basar; oynatma verinin sonuna kadar sürer ve bitince baştan başlar (`--loop`); panoda Hızlı (3600×) ve Gerçekçi (60×) düğmeleri vardır.
+- Neden: Sunumda tek bir şey ters giderse demo bütünüyle gider. Bağımsız bir test turu şunları buldu: planlı haze olayı ısınmadan yaklaşık 47 sn sonra başladığı için kaçırılıyordu, hız düğmeleri yarım dakika gecikiyordu, 14 günlük pencere birkaç dakikada bitip cihazları çevrimdışı gösteriyordu. Duraklama sunana kontrolü verir; döngü demoyu kesintisiz tutar.
+- Alternatifler ve neden seçilmedi: Rastgele ya da sentetik veri üretip sonsuz akıtmak (model ve uyarı anlamsız olur, "gerçek kayıtlı ölçüm" iddiası bozulur), yalnızca kayıtlı video (etkileşim ve canlı ölçüm kaybolur).
+- Projede nerede: `fullbaslat.ps1`, `demo.ps1`, `scripts/demo.py`, `src/airq/pipelines/demo.py`, `src/airq/dashboard/`, `tests/unit/test_demo_usability.py`
+- Sunumda tek cümle: Demo tek komutla açılıyor, ısınınca duruyor ve ben başlatıyorum; veri bitince baştan başlıyor, yani sunum sırasında kendiliğinden kapanmıyor.
 
 ### Kalite kapıları: mypy, kapsama eşiği, dal koruması, Dependabot
 - Ne: Çekirdek modüllerde tip denetimi (`mypy`), test kapsamında alt sınır (%60), `main` için "PR ve yeşil CI" kuralı, bağımlılık güncellemeleri için Dependabot ve sürümleri sabitleyen `constraints.txt`.
 - Neden: Sonuçların "benim makinemde çalıştı"dan öteye geçmesi için hatalar commit'ten önce yakalanmalı. Bu işe yaradı: CI, bir commit'te iki gerçek hata yakaladı (gizli anahtar taramasının yanlış alarmı ve ML kurulumunda MQTT bağımlılığı), ikisi de aynı gün düzeltildi.
 - Alternatifler ve neden seçilmedi: Yalnızca yerel kontrol (unutulur), tüm kodda katı tip denetimi (bu süre içinde gerçekçi değil; çekirdek modüllerle başladık).
 - Projede nerede: `pyproject.toml`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `constraints.txt`
+- Sonradan eklendi: CI eylemleri commit SHA'sına sabit, iş akışı izni salt okunur, `mypy`, `bandit` ve `pip-audit` sürümleri sabit, haftalık CodeQL taraması, Dependabot güvenlik güncellemeleri açık.
 - Sunumda tek cümle: Her değişiklikte testler, tip denetimi ve güvenlik taraması çalışıyor; bunlar bir commit'teki iki gerçek hatayı yakaladı.

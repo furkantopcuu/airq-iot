@@ -166,7 +166,12 @@ same fault window twice.
 Research / teaching software: no authentication on the MQTT broker or the control API, **localhost
 only**. Protections that are in place (loopback binds, Host / Origin checks, HTML escaping, path
 validation, checksum-verified downloads, secret scanning) are listed in [SECURITY.md](SECURITY.md) and
-tested in `tests/unit/test_security.py`.
+tested in `tests/unit/test_security.py`. A second audit (live attacks against an isolated copy, 2026-12-06)
+added input validation and limits: strict station / device / command ids, ranges for every number,
+per-message error isolation in the ingest and in every MQTT callback, a 64 KB request body limit, a
+bound on concurrent control calls, a 256 KB broker message limit, Streamlit's Origin check back on
+(`.streamlit/config.toml`), and pinned CI actions with CodeQL. These are tested in
+`tests/unit/test_security_hardening.py`.
 
 ## 9. Repository map
 

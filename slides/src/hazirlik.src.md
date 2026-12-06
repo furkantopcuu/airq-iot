@@ -191,7 +191,7 @@ ağ koşullarıyla birlikte ölçmeden görünmezdi: çalışmanın üçüncü k
 - **Anomali tespiti neden yok?** Kapsam dışı: arızanın tahmine etkisini ölçüyoruz, arızayı tespit etmiyoruz. Edge'deki
   5 kural basit kural tabanlı kontroldür [R21][R22].
 - **Güvenlik?** Komut kanalı kimlik doğrulamasız ve yalnızca yerel; gerçek dağıtım TLS ve erişim denetimi ister. Bir
-  güvenlik taramasında üç açık bulundu ve düzeltildi (HTML enjeksiyonu, ağa açık pano, Host/Origin denetimi); testle korunuyor.
+  iki güvenlik denetiminde açıklar bulundu ve düzeltildi (HTML enjeksiyonu, ağa açık pano, Host/Origin; ikinci turda: tek mesajla veri girişinin durması, CORS, istasyon adı doğrulaması, istek boyutu); testle korunuyor.
 - **SQLite ölçeklenir mi?** Yükümüz saatte {{nDataStations}} satır; WAL ve tek yazıcıyla fazlasıyla yeter. Binlerce
   cihazda PostgreSQL/TimescaleDB gerekir. Sınırlamada yazılı.
 - **Edge filtresi neden 6 saatte zarar verebiliyor?** Nedenini sınamadık. Olası: filtre değeri "eksik" yapıp modelin
@@ -243,7 +243,7 @@ ağ koşullarıyla birlikte ölçmeden görünmezdi: çalışmanın üçüncü k
 
 ## 7. Demo sırasında bilmen gerekenler
 
-- Başlat: `python -m scripts.demo` (broker, edge, ingest, tahmin, filo, API ve pano tek komutta; Ctrl+C hepsini kapatır).
+- Başlat: `fullbaslat.ps1`'e sağ tık > Run with PowerShell (ortamı kurar, açık demoyu kapatır, broker, edge, ingest, tahmin, filo, API ve panoyu açar; Ctrl+C hepsini kapatır). Elle: `python -m scripts.demo`.
 - Isınma (yaklaşık 1 dakika) bitince demo **duraklar**. Önce "1 · Gerçek haze olayı" senaryosunu çalıştır, sonra **▶ Devam**'a bas. Haze yaklaşık 1 dakika içinde başlar; bu pencere kaçarsa `fullbaslat.ps1` ile yeniden başlat.
 - Planlı akış (yaklaşık 3 dakika), her senaryonun hipotezi önceden yazıldı:
   1. `gercek_haze_replay`: gerçek haze olayında uyarı epizottan **{{nScnHazeLead}} saat önce** gelir.

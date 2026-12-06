@@ -2,9 +2,10 @@
 
     python -m scripts.make_demo_video
 
-Reads slides/demo_screens/*.jpg, writes a caption under each picture and encodes
-slides/demo_backup.mp4 with ffmpeg (4 seconds per screen). It is a fallback for a failing live
-demo; a narrated screen recording of the live flow can replace it.
+Reads slides/demo_screens/*.jpg (screenshots of the live demo),
+writes a caption under each picture and encodes slides/demo_backup.mp4 with ffmpeg
+(4 seconds per screen). It is a fallback for a failing live demo; a narrated screen
+recording of the live flow can replace it.
 """
 
 from __future__ import annotations
@@ -22,14 +23,14 @@ SCREENS = ROOT / "slides" / "demo_screens"
 OUT = ROOT / "slides" / "demo_backup.mp4"
 SECONDS = 4
 CAPTIONS = {
-    "01_canli_izleme": "Canlı izleme: 12 istasyon kartı, 1 ve 6 saat sonrası tahmin, uyarı sayısı",
+    "01_canli_izleme": "Canlı izleme: 12 istasyon kartı, +1/+6/+24 saat tahmin, uyarı rozeti",
     "02_puan_tablosu": "Puan tablosu: her müdahale için uyarı, öncül süre ve tahmin hatası",
-    "03_ag_gorunumu": "Ağ görünümü: kartlar, kirlilik bandı ve uyarılar",
+    "03_ag_gorunumu": "Ağ görünümü: kartlar, renk anahtarı ve uyarılar",
     "04_istasyon_detayi": "İstasyon detayı: ölçüm, 1/6/24 saatlik tahmin, q10-q90 bandı, uyarılar",
     "05_uyarilar": "Uyarılar: istasyon, ufuk, eşik, tahmin ve gerçekleşme",
     "06_deney_sonuclari": "Deney sonuçları (API üzerinden): şekiller ve tablolar",
 }
-NOTE = "Kayıtlı koşu (python -m scripts.demo --offline): yedek gösterim"
+NOTE = "Canlı demodan ekran görüntüsü (fullbaslat.ps1): yedek gösterim"
 
 
 def font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:

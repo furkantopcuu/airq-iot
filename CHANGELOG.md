@@ -18,6 +18,7 @@ negative results, is logged in [docs/KARARLAR.md](docs/KARARLAR.md) (Turkish).
 - The demo now replays to the end of the data and starts over by itself (`--no-loop` stops at the end), so it no longer goes offline after a few minutes.
 - Demo usability (independent QA pass): the replay pauses after the warm-up until the presenter presses Devam; speed changes apply at once; the control panel refreshes; "reset everything" also resumes; cards say why a value is missing and mark offline devices; Turkish scenario names, scoreboard and error messages; `fullbaslat.ps1` installs on a clean machine and only closes what it started; the predictor runs with one thread and the dashboard says when forecasts lag.
 - Security audit fixes (see SECURITY.md): ingest survives poisoned messages, Streamlit refuses foreign WebSocket origins, strict station names, request body and concurrency limits, safer archive extraction, pinned CI actions and CodeQL.
+- Slides, study guide, NEDEN.md, ARCHITECTURE.md and the demo screenshots, video and GIF follow the new demo (fullbaslat, pause and Devam, new dashboard) and the two security audits; two new NEDEN entries (input validation and limits, demo flow).
 
 ### Fixed
 - `demo` and `demo --smoke` now say which input (raw data, trained models) is missing and which command provides it, instead of failing with "stations never appeared".

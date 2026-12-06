@@ -82,7 +82,7 @@ Toplam: yaklaşık 13,1 dakika (demo dahil) + soru-cevap.
 - Her satırın gerekçesi `docs/NEDEN.md`'de.
 
 ## 7. Canlı demo: tek komut, planlı akış yaklaşık 3 dakika
-- Komut: `python -m scripts.demo` (broker, edge, ingest, tahmin, filo, API ve pano; Ctrl+C hepsini kapatır)
+- Başlatma: `fullbaslat.ps1` (sağ tık > Run with PowerShell): ortamı kurar, açık demoyu kapatır, broker, edge, ingest, tahmin, filo, API ve panoyu açar; ısınma (~1 dk) bitince demo duraklar, hazır olunca **▶ Devam**. Ctrl+C hepsini kapatır; elle: `python -m scripts.demo`
 - A) Planlı akış: `gercek_haze_replay` (uyarı epizottan 22 saat önce), `sensor_takilmasi` (edge önce kapalı sonra açık), `cihaz_kopmasi` (LWT, kartlar offline), `ag_bozulmasi` (teslim oranı 0.88, p95 318 ms)
 - B) Serbest test (jüri seçer): istasyon + değer, örneğin "Dongsi PM2.5 6 saatte 300'e çıksın"; geçersiz değer reddedilir; "Sıfırla" temiz duruma döner
 - Yedekler: `python -m scripts.demo --offline` (kayıtlı koşu, broker yok), `docs/assets/demo_dashboard.gif`, `slides/demo_screens/`, `slides/demo_backup.mp4`
@@ -151,5 +151,7 @@ Toplam: yaklaşık 13,1 dakika (demo dahil) + soru-cevap.
 ## B6. Senaryo Kontrol: 10 / 11 hipotez doğrulandı, 1 çürütüldü
 - Şekil: `../reports/figures/scenarios_ab.png`, `../reports/figures/scenarios_edge.png`; tablo: `paper/tables/scenarios.md`
 
-## B7. Güvenlik: yalnızca yerel; üç açık bulundu ve düzeltildi
-- Loopback bağlantılar, Host/Origin denetimi, HTML kaçışlama; `SECURITY.md`, `tests/unit/test_security.py`
+## B7. Güvenlik: yalnızca yerel; iki denetimde bulunan açıklar düzeltildi
+- İlk tarama: pano HTML enjeksiyonu, ağa açık pano, API'de Host/Origin denetimi yok; `tests/unit/test_security.py`
+- İkinci denetim (canlı saldırı testi): tek mesajla veri girişinin durması, yabancı sitenin panoyu sürebilmesi (CORS), doğrulanmayan istasyon adı, sınırsız istek boyutu; `tests/unit/test_security_hardening.py`
+- Kalan sınır: MQTT anonim ve şifresiz (yalnızca yerel); `SECURITY.md`

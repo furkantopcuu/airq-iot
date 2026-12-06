@@ -37,7 +37,7 @@ Kare hata amacı ortalamaya çeker ve eğitimde aşırı değerler azdır; ortal
 Kapsam dışı: bu çalışma arızanın tahmine etkisini ölçer, arızayı tespit etmez (hatalı girdi sentetik, tespit başarısı iddiası yok). Edge'deki beş kural basit kural tabanlı kontrollerdir [R21][R22]. Ayrı bir anomali modülü gelecek çalışma.
 
 ## 11. Gerçek dağıtımda güvenlik?
-Komut kanalı kimlik doğrulamasızdır ve yalnızca yerel makineye açıktır; gerçek dağıtım TLS ve MQTT erişim denetimi ister. Bir güvenlik taramasında üç açık bulup düzelttik (panoda HTML enjeksiyonu, ağa açık pano, API'de Host/Origin denetimi yok); testle korunuyor. Sınırlar `SECURITY.md`'de yazılı.
+Komut kanalı kimlik doğrulamasızdır ve yalnızca yerel makineye açıktır; gerçek dağıtım TLS ve MQTT erişim denetimi ister. İki güvenlik denetimi yaptık ve bulduklarımızı düzelttik: ilkinde panoda HTML enjeksiyonu, ağa açık pano, API'de Host/Origin denetimi yok; ikincisinde canlı saldırı testiyle tek mesajın veri girişini durdurması, başka bir sitenin panoyu sürebilmesi (CORS kapalıydı), doğrulanmayan istasyon adı ve sınırsız istek boyutu. Hepsi testle korunuyor. Sınırlar `SECURITY.md`'de yazılı.
 
 ## 12. SQLite ölçeklenir mi?
 Yükümüz saatte 12 satır: SQLite (WAL, tek yazıcı) bunun için fazlasıyla yeter. Binlerce cihazlık bir ağda ölçeklenmez; orada PostgreSQL/TimescaleDB gerekir. Sınırlamada yazılı.

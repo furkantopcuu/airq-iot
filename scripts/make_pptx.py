@@ -771,7 +771,7 @@ def build() -> list[Slide]:
         1.75,
         4.1,
         0.5,
-        P("`python -m scripts.demo`", 16, "FFFFFF", True, font=MONO, after=0),
+        P("`fullbaslat.ps1`", 16, "FFFFFF", True, font=MONO, after=0),
         "m",
     )
     s.text(
@@ -779,7 +779,7 @@ def build() -> list[Slide]:
         1.75,
         2.3,
         0.5,
-        P("broker, edge, ingest, tahmin, API, pano", 12, MUTED, after=0),
+        P("sağ tık > Run with PowerShell; ısınma sonrası Devam düğmesi", 12, MUTED, after=0),
         "m",
     )
     steps = [
@@ -1501,35 +1501,49 @@ def build() -> list[Slide]:
     )
     sl.append(s)
 
-    s = frame("B7", "Güvenlik: yalnızca yerel; üç açık bulundu ve düzeltildi", "Yedek B7")
-    for i, (head, body) in enumerate(
-        [
-            ("HTML enjeksiyonu", "Panoda HTML enjeksiyonu bulundu; HTML kaçışlama eklendi."),
-            (
-                "Ağa açık pano",
-                "Pano ağa açıktı; yalnızca loopback (yerel makine) bağlantılara açıldı.",
-            ),
-            ("Host/Origin denetimi", "API'de Host/Origin denetimi yoktu; denetim eklendi."),
-        ]
-    ):
-        x = MARGIN + i * 4.1
-        card(s, x, 1.95, 3.93, 2.2)
-        chip(s, x + 0.2, 2.15, head, RED, w=min(3.5, 0.4 + 0.1 * len(head)))
-        s.text(x + 0.2, 2.65, 3.55, 1.4, P(body, 17, after=0))
+    s = frame(
+        "B7", "Güvenlik: yalnızca yerel; iki denetimde bulunan açıklar düzeltildi", "Yedek B7"
+    )
+    two = [
+        (
+            "İlk tarama",
+            BLUE,
+            [
+                "Panoda HTML enjeksiyonu: kaçışlama eklendi",
+                "Pano ağa açıktı: yalnızca yerel makineye açıldı",
+                "API'de Host/Origin denetimi yoktu: eklendi",
+            ],
+        ),
+        (
+            "İkinci denetim: canlı saldırı testi",
+            RED,
+            [
+                "Tek mesaj veri girişini durduruyordu: her mesaj ayrı hata korumasında, alanlar sınırlı",
+                "Yabancı site panoyu sürebiliyordu (CORS kapalıydı): açıldı",
+                "İstasyon adı doğrulanmıyordu: katı alfabe, panoda düz yazı",
+                "İstek boyutu sınırsızdı: 64 KB sınır, eşzamanlı çağrı sınırı",
+            ],
+        ),
+    ]
+    for i, (head, col, items) in enumerate(two):
+        x = MARGIN + i * 6.2
+        card(s, x, 1.95, 5.93, 3.3)
+        chip(s, x + 0.2, 2.15, head, col, w=min(5.5, 0.4 + 0.1 * len(head)))
+        s.text(x + 0.2, 2.7, 5.55, 2.5, [P(t, 15, bullet=True) for t in items])
     s.text(
         MARGIN,
-        4.45,
+        5.5,
         12.1,
-        1.8,
+        1.2,
         [
             P(
-                "Testle korunuyor: `tests/unit/test_security.py`; sınırlar `SECURITY.md` dosyasında yazılı",
-                17,
+                "Her bulgu önce canlı denemede yeniden üretildi, düzeltildi, sonra aynı saldırı tekrarlandı; testle korunuyor: `tests/unit/test_security_hardening.py`",
+                15,
                 bullet=True,
             ),
             P(
-                "Komut kanalı kimlik doğrulamasız ve yalnızca yerel; gerçek dağıtım TLS ve MQTT erişim denetimi ister",
-                17,
+                "Kalan sınır: MQTT anonim ve şifresiz, kontrol kanalında kimlik doğrulama yok (yalnızca yerel); gerçek dağıtım TLS ve erişim denetimi ister. `SECURITY.md`",
+                15,
                 bullet=True,
                 after=0,
             ),
