@@ -103,6 +103,24 @@ def feature_groups(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def split_summary(df: pd.DataFrame) -> pd.DataFrame:
+    """How much data each part of the chronological split holds (station-hours)."""
+    rows = []
+    for part in ("train", "val", "test"):
+        g = df[df["split"] == part]
+        rows.append(
+            {
+                "split": part,
+                "start": g["ts"].min(),
+                "end": g["ts"].max(),
+                "rows": len(g),
+                "share_pct": round(100 * len(g) / len(df), 1),
+                "pm25_observed": int(g["pm25_raw"].notna().sum()),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def physical_consistency(df_train: pd.DataFrame) -> pd.DataFrame:
     """Share of rows with observed PM2.5 > PM10 on train (sets the edge rule tolerance, 8.3)."""
     both = df_train.dropna(subset=["pm25_raw", "pm10"]).copy()
@@ -141,6 +159,7 @@ def run(cfg: dict, quick: bool = False, force: bool = False) -> dict:
 
     dataset_summary(df).to_csv(tables / "dataset_summary.csv", index=False)
     dataset_columns(df).to_csv(tables / "dataset_columns.csv", index=False)
+    split_summary(df).to_csv(tables / "split_summary.csv", index=False)
     if not quick:
         feature_groups(df, cfg).to_csv(tables / "feature_groups.csv", index=False)
     train = df[df["split"] == "train"]

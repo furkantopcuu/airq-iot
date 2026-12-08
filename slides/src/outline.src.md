@@ -1,35 +1,38 @@
-# Slayt iskeleti: 21 ana slayt, yaklaşık 16 dakika + 5 dakika soru
+# Slayt iskeleti: 26 ana slayt, yaklaşık 16 dakika + 5 dakika soru
 
-Süre: yaklaşık 16 dakika + 5 dakika soru (TALIMAT §12.0'ın 12-15 dakikası, hocanın "neyi neden" şartı için 2026-12-06'da genişletildi; ayrıntı docs/KARARLAR.md). Başlıklar birer bulgu cümlesidir; içindeki her sayı
+Süre: yaklaşık 16 dakika + 5 dakika soru (TALIMAT §12.0'ın 12-15 dakikası, hocanın "neyi neden" şartı için 2026-12-06'da genişletildi; ayrıntı docs/KARARLAR.md). Sıra: proje, veri seti ve ön işleme, IoT, makine öğrenmesi, demo, sonuçlar. Başlıklar birer bulgu cümlesidir; içindeki her sayı
 `paper/numbers.tex` makrosundan gelir (bu dosya `slides/src/outline.src.md`'den üretilir, elle düzenlenmez).
 Şekiller reports/figures klasöründeki PNG dosyalarıdır. Her teknik slaytta bir **Neden?** kutusu vardır: 1-2 cümle ve mümkünse bir sayı.
 
 | # | Slayt | Süre |
 |---|---|---|
 | 1 | Başlık | 0,3 |
-| 2 | Problem | 0,6 |
-| 3 | Sorular ve katkılar | 0,6 |
-| 3a | Veri seti | 0,7 |
-| 4 | Mimari | 0,8 |
-| 5 | MQTT tasarımı ve edge | 0,8 |
-| 5a | MQTT konu ağacı | 0,5 |
-| 5b | Bir ölçümün yolculuğu | 0,7 |
-| 6 | Veri ve sızıntısız değerlendirme | 0,6 |
-| 6b | Tahmin modeli: girdiler ve çıktı | 0,7 |
-| 6c | Erken uyarı kuralı | 0,6 |
-| 6a | Neyi neden kullandık | 0,6 |
+| 1a | Projemiz ne | 0,5 |
+| 2 | Problem | 0,5 |
+| 3 | Sorular ve katkılar | 0,5 |
+| 3a | Veri seti: sütunlar ve satırlar | 0,7 |
+| 3b | Veri ön işleme | 0,7 |
+| 6 | Verinin bölünmesi | 0,6 |
+| 4 | IoT: mimari | 0,8 |
+| 5 | IoT: MQTT tasarımı ve edge | 0,7 |
+| 5a | IoT: konu ağacı | 0,5 |
+| 5b | IoT: bir ölçümün yolculuğu | 0,7 |
+| 6a | Neyi neden kullandık | 0,4 |
+| 6b | ML: girdiler ve model | 0,7 |
+| 6c | ML: erken uyarı kuralı | 0,6 |
 | 7a | Demo nasıl çalışıyor | 0,6 |
 | 7b | Senaryo Kontrol: komut yolu | 0,5 |
 | 7 | Canlı demo | 3,0 |
-| 8 | RQ1: komşu bilgisi ve ufuk | 0,8 |
-| 9 | RQ2: erken uyarı | 0,8 |
-| 10 | RQ3: ağ ve veri kalitesi | 1,0 |
+| 8a | Sonuç tablosu | 0,7 |
+| 8 | RQ1: komşu bilgisi ve ufuk | 0,6 |
+| 9 | RQ2: erken uyarı | 0,7 |
+| 10 | RQ3: ağ ve veri kalitesi | 0,8 |
 | 10a | Ölçümün bulduğu kusur | 0,5 |
 | 11 | Sınırlamalar | 0,4 |
 | 12 | Sonuç ve gelecek çalışma | 0,4 |
 | 13 | Sorular | 5 (soru-cevap) |
 
-Toplam: yaklaşık 15,6 dakika (demo dahil) + soru-cevap. Zaman daralırsa 5a, 7b ve 6c kısaltılır ya da yedeğe alınır.
+Toplam: yaklaşık 16,4 dakika (demo dahil) + soru-cevap. Zaman daralırsa 5a, 7b ve 6c kısaltılır ya da yedeğe alınır.
 
 ---
 
@@ -37,6 +40,11 @@ Toplam: yaklaşık 15,6 dakika (demo dahil) + soru-cevap. Zaman daralırsa 5a, 7
 - Orhan Akbaba, Furkan Topçu: Bilgisayar Mühendisliği, İstanbul Medeniyet Üniversitesi
 - Ders: Nesnelerin İnterneti
 - Şekil: yok (kapakta mimari şemasının küçük hâli isteğe bağlı: `reports/figures/architecture.png`)
+
+## 1a. Projemiz: hava kalitesini izleyen, PM2.5'i önceden tahmin edip uyaran bir IoT sistemi
+- Ölçüm (12 sanal cihaz) → iletim (MQTT) → denetim ve kayıt (edge, SQLite) → tahmin (LightGBM) → uyarı ve pano
+- Sunum sırası: veri seti ve ön işleme, IoT, makine öğrenmesi, canlı demo, sonuçlar
+- **Neden?** Fiziksel sensörümüz yok; gerçek ölçümleri yeniden oynatıyoruz. Soru: sensör ağı bozulursa tahmin ve uyarı hâlâ çalışır mı?
 
 ## 2. PM2.5'i önceden bilmek, ölçümün ağdan sağlıklı gelmesine bağlıdır
 - PM2.5 izlemesi giderek düşük maliyetli sensör ağlarına dayanıyor [R4][R1]
@@ -56,6 +64,17 @@ Toplam: yaklaşık 15,6 dakika (demo dahil) + soru-cevap. Zaman daralırsa 5a, 7
 - Sütunlar: PM2.5 (hedef), PM10, SO₂, NO₂, CO, O₃, sıcaklık, basınç, çiy noktası, yağış, rüzgâr hızı ve yönü; ayrıca zaman damgası ve istasyon
 - Eksik değer: PM2.5'te %{{nDataMissingPct}}; en çok CO'da (%{{nMissCo}}); meteoroloji sütunlarında %0.1'in altı
 - **Neden?** Fiziksel sensörümüz yok; gerçek ölçüm, 12 istasyon (komşu ablasyonu) ve gerçek haze olayları var. Sentetik veri bunları taşımaz.
+
+## 3b. Veri ön işleme: yalnızca geçmişe bakan 6 adım; verinin tamamı zaman sırasıyla kullanılır
+- Birleştirme ve zaman damgası, tam saatlik takvim, rüzgâr yönü (sin, cos), eksik bayrağı, en çok {{nFfillLimit}} saat ileri doldurma, hedef hiç doldurulmaz
+- Kullanılan veri: eğitim {{nRowsTrain}} satır (%{{nShareTrain}}), doğrulama {{nRowsVal}} (%{{nShareVal}}), test {{nRowsTest}} (%{{nShareTest}})
+- **Neden?** Gerçek sistem geleceği bilmez; ileriye bakan doldurma ya da tüm veride ölçekleme sızıntıdır.
+
+## 6. Verinin bölünmesi zaman sırasıyla: son {{nRowsTest}} satırlık test yılını model hiç görmez
+- "R²=0,99" şüphelidir: rastgele bölme ve tüm veride ölçekleme sızıntısı sonucu şişirir [R13][R17][R16]
+- Bölme: eğitim {{nTrainStart}}-{{nTrainEnd}}, doğrulama {{nValStart}}-{{nValEnd}}, test {{nTestStart}}-{{nTestEnd}}; uydurma yalnızca eğitimde, seçim yalnızca doğrulamada
+- Ölçülmüş PM2.5: eğitimde {{nObservedTrain}}, testte {{nObservedTest}} satır; önlemler testlerle denetlenir
+- **Neden?** Gerçek sistem geleceği bilmez. Test dönemi her protokol için bir kez değerlendirildi (tek istisna makalede açıkça yazılı: yeniden üretilebilirlik düzeltmesi).
 
 ## 4. {{nDataStations}} sanal cihaz gerçek ölçümleri MQTT ile akıtır; kenarda doğrulanır, tahmine ve uyarıya dönüşür
 - Şekil: `../reports/figures/architecture.png`
@@ -81,25 +100,6 @@ Toplam: yaklaşık 15,6 dakika (demo dahil) + soru-cevap. Zaman daralırsa 5a, 7
 - Mesaj örneği: gerçek bir satır, `seq` ve `sent_at` eklenmiş JSON; cihazdan veritabanına medyan gecikme {{nLatDbMedian}} ms
 - **Neden?** Biri çökerse diğerleri sürer; mesaj kaybolmaz (QoS 1), tekrar zararsız (idempotent kayıt).
 
-## 6. Kronolojik bölme ve sızıntı önlemleri: R² 1 saatte {{nRTwoMtwobHOne}}, 24 saatte {{nRTwoMtwobHTwentyFour}}
-- "R²=0,99" şüphelidir: rastgele bölme ve tüm veride ölçekleme sızıntısı sonucu şişirir [R13][R17][R16]
-- Bölme: eğitim {{nTrainStart}}-{{nTrainEnd}}, doğrulama {{nValStart}}-{{nValEnd}}, test {{nTestStart}}-{{nTestEnd}}; uydurma yalnızca eğitimde, seçim yalnızca doğrulamada
-- Eksik doldurma yalnızca geçmişe bakar (en çok {{nFfillLimit}} saat); hiçbir özellik gelecekten bilgi taşımaz; önlemler testlerle denetlenir
-- Ufuk uzadıkça R² düşer: dürüst bir sonuç (persistence 24 saatte R² {{nRTwoPersistHTwentyFour}})
-- **Neden?** Gerçek sistem geleceği bilmez. Test dönemi her protokol için bir kez değerlendirildi (tek istisna makalede açıkça yazılı: yeniden üretilebilirlik düzeltmesi).
-
-## 6b. Tahmin modeli: {{nFeatTotal}} girdi, 3 ufuk (1, 6, 24 saat), her ufuk için ayrı LightGBM
-- Girdi grupları: PM2.5 geçmişi {{nFeatLags}}, diğer kirleticiler {{nFeatCopoll}}, kayan pencere {{nFeatRolling}}, meteoroloji {{nFeatMeteo}}, takvim {{nFeatCalendar}}, veri kalitesi {{nFeatQuality}}, komşular {{nFeatNeighbors}}, istasyon kimliği 1
-- Çıkış: t+1, t+6, t+24 saat sonrasının PM2.5 değeri; belirsizlik için q10, q50, q90 modelleri
-- Karşılaştırma: persistence, tek istasyon LightGBM, komşulu LightGBM; Optuna ile {{nOptunaTrials}} deneme
-- **Neden?** Özellikler tek fonksiyonda (`build_features`); eğitimde ve canlı sistemde aynı kod çalışır, hiçbir girdi t anından sonrasına bakmaz.
-
-## 6c. Erken uyarı kuralı: tahmin eşiğin δ altına inince uyar; δ'yı doğrulama verisi seçer
-- Kural: ŷ(t+h) > eşik − δ (eşikler 75 ve 150 µg/m³); uyarıdan sonra {{nCooldownH}} saat soğuma
-- δ doğrulamada F2'yi (β={{nBeta}}) en yükseği yapan değerdir; test'e bakılmaz
-- Haze epizodu: en az {{nHazeMinStations}} istasyonda 150 µg/m³ üstü, en az {{nHazeMinHours}} saat; test yılında {{nEventsHaze}} epizot
-- **Neden?** Olay kaçırmak yanlış alarmdan pahalı; δ payı modelin tepeleri küçük tahmin etmesini telafi eder. Demoda uyarı gerçek haze'den {{nScnHazeLead}} saat önce çıkar.
-
 ## 6a. Neyi neden kullandık
 | Teknoloji | Neden | Alternatif ve neden seçilmedi |
 |---|---|---|
@@ -114,6 +114,18 @@ Toplam: yaklaşık 15,6 dakika (demo dahil) + soru-cevap. Zaman daralırsa 5a, 7
 | F2 ve δ payı | olay kaçırmak yanlış alarmdan pahalı | F1, sabit eşik (δ=0) |
 | Optuna (TPE) | az denemede iyi ayar; {{nOptunaTrials}} deneme yeterli (10→20 kazanç %{{nTuneGainTenTwenty}}) | ızgara: pahalı; elle: tekrar edilemez |
 - Her satırın gerekçesi `docs/NEDEN.md`'de.
+
+## 6b. Tahmin modeli: {{nFeatTotal}} girdi, 3 ufuk (1, 6, 24 saat), her ufuk için ayrı LightGBM
+- Girdi grupları: PM2.5 geçmişi {{nFeatLags}}, diğer kirleticiler {{nFeatCopoll}}, kayan pencere {{nFeatRolling}}, meteoroloji {{nFeatMeteo}}, takvim {{nFeatCalendar}}, veri kalitesi {{nFeatQuality}}, komşular {{nFeatNeighbors}}, istasyon kimliği 1
+- Çıkış: t+1, t+6, t+24 saat sonrasının PM2.5 değeri; belirsizlik için q10, q50, q90 modelleri
+- Karşılaştırma: persistence, tek istasyon LightGBM, komşulu LightGBM; Optuna ile {{nOptunaTrials}} deneme
+- **Neden?** Özellikler tek fonksiyonda (`build_features`); eğitimde ve canlı sistemde aynı kod çalışır, hiçbir girdi t anından sonrasına bakmaz.
+
+## 6c. Erken uyarı kuralı: tahmin eşiğin δ altına inince uyar; δ'yı doğrulama verisi seçer
+- Kural: ŷ(t+h) > eşik − δ (eşikler 75 ve 150 µg/m³); uyarıdan sonra {{nCooldownH}} saat soğuma
+- δ doğrulamada F2'yi (β={{nBeta}}) en yükseği yapan değerdir; test'e bakılmaz
+- Haze epizodu: en az {{nHazeMinStations}} istasyonda 150 µg/m³ üstü, en az {{nHazeMinHours}} saat; test yılında {{nEventsHaze}} epizot
+- **Neden?** Olay kaçırmak yanlış alarmdan pahalı; δ payı modelin tepeleri küçük tahmin etmesini telafi eder. Demoda uyarı gerçek haze'den {{nScnHazeLead}} saat önce çıkar.
 
 ## 7a. Demo nasıl çalışıyor: tek komutla 7 süreç; veriyi MQTT taşır, pano API'den okur
 - Süreçler: broker, filo (12 sanal cihaz), edge, ingest, tahminci, API, pano; `fullbaslat.ps1` hepsini açar
@@ -132,6 +144,11 @@ Toplam: yaklaşık 15,6 dakika (demo dahil) + soru-cevap. Zaman daralırsa 5a, 7
 - B) Serbest test (jüri seçer): istasyon + değer, örneğin "Dongsi PM2.5 6 saatte 300'e çıksın"; geçersiz değer reddedilir; "Sıfırla" temiz duruma döner
 - Yedekler: `python -m scripts.demo --offline` (kayıtlı koşu, broker yok), `docs/assets/demo_dashboard.gif`, `slides/demo_screens/`, `slides/demo_backup.mp4`
 - **Neden?** Komut MQTT'den gider (`cmd`/`ack`): kontrol yolu da IoT'nin kendi kanalı; her senaryonun hipotezi önceden yazıldı ({{nScnConfirmed}} / {{nScnTotal}} kontrol doğrulandı, {{nScnRefuted}} çürütüldü ve olduğu gibi raporlandı).
+
+## 8a. Sonuç: LightGBM, persistence'tan 1, 6, 24 saatte %{{nImprMtwobHOne}}, %{{nImprMtwobHSix}}, %{{nImprMtwobHTwentyFour}} daha az hata yapıyor
+- Altı model aynı test yılında: persistence, mevsimsel naif, Ridge, LightGBM (tek istasyon, 3 komşu, 11 komşu)
+- Demodaki model (11 komşu): RMSE {{nRmseMtwobHOne}} / {{nRmseMtwobHSix}} / {{nRmseMtwobHTwentyFour}} µg/m³, R² {{nRTwoMtwobHOne}} / {{nRTwoMtwobHSix}} / {{nRTwoMtwobHTwentyFour}}
+- **Neden?** Persistence güçlü bir rakip; onu geçmeyen model işe yaramaz. 24 saatte R² düşük: olduğu gibi raporluyoruz.
 
 ## 8. Komşu istasyonlar 1 ve 6 saatte RMSE'yi %{{nAblKelevenHOne}} ve %{{nAblKelevenHSix}} düşürür, 24 saatte işe yaramaz
 - Şekil: `../reports/figures/rq1_horizon.png`, `../reports/figures/rq1_ablation_loso.png`

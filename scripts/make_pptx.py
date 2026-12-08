@@ -296,7 +296,7 @@ def footer(s: Slide, n: int, total: int) -> None:
         6,
         0.25,
         P(
-            "airq-iot · IoT tabanlı hava kalitesi izleme",
+            f"airq-iot · {SECTIONS.get(s.key, 'Yedek')}",
             11,
             ON_DARK_MUTED if s.dark else MUTED,
             after=0,
@@ -862,6 +862,180 @@ def slide_command() -> Slide:
     return s
 
 
+def slide_overview() -> Slide:
+    s = frame(
+        "1a",
+        "Projemiz: hava kalitesini izleyen, PM2.5'i önceden tahmin edip uyaran bir IoT sistemi",
+    )
+    flow(
+        s,
+        1.75,
+        1.75,
+        [
+            ("Ölçüm", "12 sanal cihaz, gerçek Pekin ölçümlerini yayınlar", BLUE),
+            ("İletim", "MQTT ile saat saat akar", TEAL_DK),
+            ("Denetim", "Edge bozuk değeri yakalar; SQLite'a yazılır", RED),
+            ("Tahmin", "LightGBM 1, 6 ve 24 saat sonrasını tahmin eder", PURPLE),
+            ("Uyarı", "Eşik aşılacaksa önceden uyarır; panoda görünür", AMBER_DK),
+        ],
+        14,
+    )
+    s.text(MARGIN, 3.85, 8, 0.35, P("Sunumun sırası", 18, INK, True, after=0))
+    parts = [
+        ("1", "Veri seti ve ön işleme", "sütunlar, satırlar, neyi nasıl kullandık", BLUE),
+        ("2", "IoT", "hangi teknoloji, ne işe yarıyor", TEAL_DK),
+        ("3", "Makine öğrenmesi", "ne kullandık, neden kullandık", PURPLE),
+        ("4", "Canlı demo", "sistem çalışırken", RED),
+        ("5", "Sonuçlar", "ne elde ettik, neyi yapamadık", AMBER_DK),
+    ]
+    for i, (n, head, body, col) in enumerate(parts):
+        y = 4.3 + i * 0.5
+        s.rect(MARGIN, y, 0.4, 0.4, fill=col, oval=True)
+        s.text(MARGIN, y, 0.4, 0.4, P(n, 14, "FFFFFF", True, align="c", after=0), "m")
+        s.text(MARGIN + 0.55, y, 2.7, 0.4, P(head, 15, INK, True, after=0), "m")
+        s.text(MARGIN + 3.3, y, 4.3, 0.4, P(body, 14, MUTED, after=0), "m")
+    why_box(
+        s,
+        8.6,
+        3.85,
+        4.13,
+        2.95,
+        "Fiziksel sensörümüz yok; gerçek kayıtlı ölçümleri sanal cihazlarla yeniden oynatıyoruz (emülasyon). Asıl soru: sensör ağı bozulursa tahmin ve uyarı hâlâ çalışır mı?",
+        16,
+    )
+    return s
+
+
+def slide_preprocessing() -> Slide:
+    s = frame(
+        "3b",
+        "Veri ön işleme: yalnızca geçmişe bakan 6 adım; verinin tamamı zaman sırasıyla kullanılır",
+    )
+    steps = [
+        (
+            "Birleştirme",
+            "12 dosya tek tabloya; yıl, ay, gün, saat tek zaman damgası; sıra no atılır",
+            BLUE,
+        ),
+        ("Tam saatlik takvim", "Her istasyonda eksik saat boş satır olarak eklenir", TEAL_DK),
+        ("Rüzgâr yönü", "16 yön harfi sin ve cos sayılarına çevrilir", PURPLE),
+        ("Eksik bayrağı", "Doldurmadan önce “bu değer eksikti” sütunu tutulur", RED),
+        (
+            "Doldurma",
+            "Yalnızca önceki saatten ileriye, en çok {{nFfillLimit}} saat; uzun boşluk boş kalır",
+            AMBER_DK,
+        ),
+        (
+            "Hedef",
+            "Ölçülen PM2.5 hiç doldurulmaz; hedefi olmayan satır eğitim ve testten çıkar",
+            INK2,
+        ),
+    ]
+    for i, (head, body, col) in enumerate(steps):
+        y = 1.65 + i * 0.69
+        card(s, MARGIN, y, 8.1, 0.62)
+        s.rect(MARGIN + 0.12, y + 0.1, 0.42, 0.42, fill=col, oval=True)
+        s.text(
+            MARGIN + 0.12,
+            y + 0.1,
+            0.42,
+            0.42,
+            P(str(i + 1), 14, "FFFFFF", True, align="c", after=0),
+            "m",
+        )
+        s.text(MARGIN + 0.68, y + 0.03, 2.0, 0.56, P(head, 14, INK, True, after=0), "m")
+        s.text(MARGIN + 2.75, y + 0.03, 5.25, 0.56, P(body, 13, TEXT, after=0), "m")
+    x = 8.95
+    s.text(x, 1.65, 3.78, 0.3, P("Verinin neresini kullandık", 15, INK, True, after=0))
+    for i, (value, label, col) in enumerate(
+        [
+            ("{{nRowsTrain}}", "eğitim satırı (%{{nShareTrain}}): model öğrenir", BLUE),
+            ("{{nRowsVal}}", "doğrulama satırı (%{{nShareVal}}): ayar ve eşik seçimi", AMBER_DK),
+            ("{{nRowsTest}}", "test satırı (%{{nShareTest}}): yalnızca son ölçüm", TEAL_DK),
+        ]
+    ):
+        stat(s, x, 2.05 + i * 1.25, 3.78, 1.15, value, label, col, 28, lsize=12)
+    why_box(
+        s,
+        MARGIN,
+        5.95,
+        W - 2 * MARGIN,
+        1.0,
+        "Gerçek sistem geleceği bilmez: ileriye bakan doldurma ya da tüm veride ölçekleme sızıntıdır. Ağaç modeli ölçekleme istemez; satır silmedik, aykırı değer atmadık.",
+        13,
+    )
+    return s
+
+
+def slide_results() -> Slide:
+    s = frame(
+        "8a",
+        "Sonuç: LightGBM, persistence'tan 1, 6, 24 saatte %{{nImprMtwobHOne}}, %{{nImprMtwobHSix}}, %{{nImprMtwobHTwentyFour}} daha az hata yapıyor",
+    )
+    hdr = [
+        "Model (test yılı)",
+        "RMSE 1 sa",
+        "RMSE 6 sa",
+        "RMSE 24 sa",
+        "R² 1 sa",
+        "R² 6 sa",
+        "R² 24 sa",
+    ]
+    models = [
+        ("Persistence (ŷ = şimdiki değer)", "Persist"),
+        ("Mevsimsel naif", "Seasonal"),
+        ("Ridge regresyon", "Ridge"),
+        ("LightGBM, tek istasyon", "Mone"),
+        ("LightGBM, 3 komşu", "Mtwoa"),
+        ("**LightGBM, 11 komşu (demodaki)**", "Mtwob"),
+    ]
+    rows = [
+        [name]
+        + [f"{{{{nRmse{k}{h}}}}}" for h in ("HOne", "HSix", "HTwentyFour")]
+        + [f"{{{{nRTwo{k}{h}}}}}" for h in ("HOne", "HSix", "HTwentyFour")]
+        for name, k in models
+    ]
+    s.table(MARGIN, 1.75, [4.05, 1.4, 1.4, 1.4, 1.29, 1.29, 1.3], [hdr, *rows], size=15)
+    s.text(
+        MARGIN,
+        5.2,
+        W - 2 * MARGIN,
+        0.6,
+        P(
+            "RMSE: tipik hata büyüklüğü (µg/m³), küçük olan iyi. R²: 1'e yakın iyi, 0'ın altı ortalamayı söylemekten kötü. 1 saatte 3 komşu, 11 komşudan çok az iyi.",
+            13,
+            MUTED,
+            after=0,
+        ),
+    )
+    why_box(
+        s,
+        MARGIN,
+        5.95,
+        W - 2 * MARGIN,
+        1.0,
+        "Persistence güçlü bir rakip: onu geçmeyen model işe yaramaz. Her ufukta geçtik, ama 24 saatte R² düşük: uzun ufuk zor ve bunu olduğu gibi raporluyoruz.",
+        13,
+    )
+    return s
+
+
+# footer label of each slide, and the order of the talk
+SECTIONS = {
+    **dict.fromkeys(["1", "1a", "2", "3"], "Proje"),
+    **dict.fromkeys(["3a", "3b", "6"], "1 · Veri seti ve ön işleme"),
+    **dict.fromkeys(["4", "5", "5a", "5b", "6a-1"], "2 · IoT"),
+    **dict.fromkeys(["6b", "6c", "6a-2"], "3 · Makine öğrenmesi"),
+    **dict.fromkeys(["7a", "7b", "7"], "4 · Canlı demo"),
+    **dict.fromkeys(["8a", "8", "9", "10", "10a", "11", "12", "13"], "5 · Sonuçlar"),
+}
+ORDER = [
+    "1", "1a", "2", "3", "3a", "3b", "6", "4", "5", "5a", "5b", "6a-1", "6b", "6c", "6a-2",
+    "7a", "7b", "7", "8a", "8", "9", "10", "10a", "11", "12", "13",
+    "B1", "B2", "B3", "B4", "B5", "B6", "B7",
+]  # fmt: skip
+
+
 # ---------------------------------------------------------------- the deck
 
 
@@ -1001,7 +1175,10 @@ def build() -> list[Slide]:
         s.text(9.75, y - 0.02, 2.8, 1.15, P(body, 16, "FFFFFF", after=0))
     sl.append(s)
 
+    sl.append(slide_overview())
     sl.append(slide_dataset())
+    sl.append(slide_preprocessing())
+    sl.append(slide_results())
 
     # 4 ----------------------------------------------------------- architecture
     s = frame(
@@ -1102,7 +1279,7 @@ def build() -> list[Slide]:
     # 6 ----------------------------------------------------------- data, leakage
     s = frame(
         "6",
-        "Kronolojik bölme ve sızıntı önlemleri: R² 1 saatte {{nRTwoMtwobHOne}}, 24 saatte {{nRTwoMtwobHTwentyFour}}",
+        "Verinin bölünmesi zaman sırasıyla: son {{nRowsTest}} satırlık test yılını model hiç görmez",
     )
     total_w = W - 2 * MARGIN
     seg = [
@@ -1148,15 +1325,15 @@ def build() -> list[Slide]:
             P("Önlemler birim testleriyle denetlenir", 16, bullet=True, after=0),
         ],
     )
-    stat(s, 8.35, 2.95, 2.1, 1.5, "{{nRTwoMtwobHOne}}", "R², 1 saat sonrası", BLUE, 36)
-    stat(s, 10.63, 2.95, 2.1, 1.5, "{{nRTwoMtwobHTwentyFour}}", "R², 24 saat sonrası", RED, 36)
+    stat(s, 8.35, 2.95, 2.1, 1.5, "{{nObservedTrain}}", "eğitimde ölçülmüş PM2.5", BLUE, 28)
+    stat(s, 10.63, 2.95, 2.1, 1.5, "{{nObservedTest}}", "testte ölçülmüş PM2.5", TEAL_DK, 28)
     s.text(
         8.35,
         4.58,
         4.38,
         0.9,
         P(
-            "Ufuk uzadıkça R² düşer: dürüst bir sonuç. Persistence 24 saatte R² {{nRTwoPersistHTwentyFour}}.",
+            "Test dönemine yalnızca en sonda bakılır; önce bakılsaydı sonuç olduğundan iyi görünürdü.",
             13,
             MUTED,
             after=0,
@@ -2051,7 +2228,9 @@ def build() -> list[Slide]:
     )
     sl.append(s)
 
-    return sl
+    by_key = {s.key: s for s in sl}
+    assert sorted(by_key) == sorted(ORDER) and len(sl) == len(ORDER)
+    return [by_key[k] for k in ORDER]
 
 
 # ---------------------------------------------------------------- notes

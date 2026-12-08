@@ -10,13 +10,18 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - Kendini ve ortağını tanıt; dersin adı: Nesnelerin İnterneti
 - Tek cümle: "Hava kirliliği tahminini, ölçümü taşıyan IoT hattıyla birlikte ölçtük."
 
-## 2. Problem (0,6 dk)
+## 1a. Projemiz ne (0,5 dk)
+- Tek nefeste: "12 sanal cihaz gerçek hava ölçümlerini MQTT ile gönderiyor; sistem bunları denetliyor, kaydediyor, saatler sonrasını tahmin ediyor ve uyarıyor."
+- Sunum sırasını göster: veri, IoT, makine öğrenmesi, demo, sonuçlar
+- **Söyle:** "Önce veriyi, sonra sistemi, sonra modeli anlatacağız; sonuçları en sonda göreceğiz."
+
+## 2. Problem (0,5 dk)
 - PM2.5 izleme düşük maliyetli sensör ağlarına dayanıyor; tahmin ve erken uyarı karar için gerekli
 - Sensörler bozulur, mesajlar kaybolur: çoğu çalışma bunu hiç ölçmez
 - **Söyle:** "Model iyi olsa bile hat bozulursa uyarı çalışır mı? Bunu ölçtük."
 - Geçiş: "Bunun için bir sistem kurduk."
 
-## 3. Sorular ve katkılar (0,6 dk)
+## 3. Sorular ve katkılar (0,5 dk)
 - RQ1-RQ4'ü sırayla say; ayrıntıya girme
 - Katkılar: K1 sızıntısız tahmin ve ablasyon, K2 erken uyarı, K3 ağ ve veri kalitesinin etkisi
 - Dürüst ifade: "Taramamızda bu birleşimi ölçen bir hava kalitesi çalışması bulamadık" ("ilk" deme)
@@ -28,12 +33,24 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - Her satırın zaman damgası ve istasyon adı var; rüzgâr yönü 16 yönlü harf, biz sin ve cos'a çeviririz
 - **Söyle:** "Fiziksel sensörümüz yok; ama gerçek ölçümler ve gerçek haze olayları var. Sentetik veri bu olayları taşımaz."
 
+## 3b. Veri ön işleme (0,7 dk)
+- 6 adımı sırayla, birer cümle: birleştir, saatleri tamamla, rüzgârı sayıya çevir, eksikleri işaretle, en çok 3 saat doldur, hedefi doldurma
+- Neresi kullanıldı: bütün istasyonlar ve bütün sütunlar; eğitim 263232, doğrulama 52416, test 105120 satır
+- Satır silmedik; hedefi ölçülmemiş saatler yalnızca eğitim ve değerlendirmeye girmez
+- **Söyle:** "Doldurma yalnızca geçmişe bakar; gerçek sistem geleceği bilemez."
+
+## 6. Verinin bölünmesi (0,6 dk)
+- Zaman sırasıyla: önce eğitim, sonra doğrulama, en son test; karıştırma yok
+- "R²=0,99 gören sızıntıdan şüphelenmeli": rastgele bölme, tüm veride ölçekleme
+- Test dönemi bir kez; tek istisnayı bilerek söyle (yeniden üretilebilirlik düzeltmesi, makalede yazılı)
+- **Söyle:** "Gerçek sistem geleceği bilmez; modelin de bilmemesini testlerle zorunlu kıldık."
+
 ## 4. Mimari (0,8 dk)
 - Şekli soldan sağa izle: cihaz → broker → edge → ingest/SQLite → tahmin → API → pano
 - Komut kanalını göster: aynı hat, ters yön
 - **Söyle:** "Fiziksel sensörümüz yok; gerçek ölçümleri sanal cihazlarla yeniden oynatıyoruz. Bu emülasyon, saha çalışması değil."
 
-## 5. MQTT tasarımı ve edge (0,8 dk)
+## 5. MQTT tasarımı ve edge (0,7 dk)
 - Neden MQTT: hafif, yayıncı-abone, cihaz kopmasını kendisi bildirir (LWT)
 - QoS 1: mesaj kaybolmasın; bedeli tekrar; idempotent kayıt zararsız kılar; tekrar oranı 0.000
 - Edge: bozuk değeri sunucuya varmadan işaretler; filtre açıkken `null`
@@ -53,11 +70,10 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - Tahminci komşu istasyonların aynı saat ölçümünü en çok 500 ms bekler; eğitimdeki aynı özellik kodunu kullanır
 - **Söyle:** "Cihazdan veritabanına medyan 2 ms: hat hızlı; ağ bozulunca ne olduğunu ölçtük."
 
-## 6. Veri ve sızıntısız değerlendirme (0,6 dk)
-- "R²=0,99 gören sızıntıdan şüphelenmeli": rastgele bölme, tüm veride ölçekleme
-- Bizim R²: 1 saatte 0.96, 24 saatte 0.22: ufuk uzadıkça düşer, bu dürüstlük işareti
-- Test dönemi bir kez; tek istisnayı bilerek söyle (yeniden üretilebilirlik düzeltmesi, makalede yazılı)
-- **Söyle:** "Gerçek sistem geleceği bilmez; modelin de bilmemesini testlerle zorunlu kıldık."
+## 6a. Neyi neden kullandık (0,4 dk)
+- İki tablo var: biri IoT bölümünün, biri makine öğrenmesi bölümünün sonunda. Satır satır okuma; 3 örnek seç: MQTT, SQLite, LightGBM
+- Hazırlıklı ol: her satırın arkasında `docs/NEDEN.md` girişi var; jüri hangisini sorarsa oradan anlat
+- **Söyle:** "Her seçimin alternatifini de değerlendirdik; tabloda ikinci sütun seçmediğimiz yol."
 
 ## 6b. Tahmin modeli: girdiler ve çıktı (0,7 dk)
 - Girdi: 102 sayı; yedi grup. Hepsi t anında ya da öncesinde biliniyor
@@ -71,11 +87,6 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - δ'yı doğrulamada F2 ile seçeriz; F2 olayı kaçırmaya ağırlık verir (β=2)
 - Uyarıdan sonra 6 saat soğuma: aynı olay için art arda alarm yok
 - **Söyle:** "Olay kaçırmak yanlış alarmdan pahalı olduğu için duyarlılığa ağırlık verdik."
-
-## 6a. Neyi neden kullandık (0,6 dk)
-- Tabloyu satır satır okuma; 3 örnek seç: MQTT, SQLite, LightGBM
-- Hazırlıklı ol: her satırın arkasında `docs/NEDEN.md` girişi var; jüri hangisini sorarsa oradan anlat
-- **Söyle:** "Her seçimin alternatifini de değerlendirdik; tabloda ikinci sütun seçmediğimiz yol."
 
 ## 7a. Demo nasıl çalışıyor (0,6 dk)
 - 7 süreç: broker, filo (12 sanal cihaz), edge, ingest, tahminci, API, pano; `fullbaslat.ps1` tek komutla açar
@@ -97,19 +108,25 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - Çökerse: `--offline` + GIF + ekran görüntüleri; panik yok, "yedek planımız var" de
 - **Söyle:** "Komut da MQTT'den gidiyor: cihaz uygular, ack ile yanıtlar."
 
-## 8. RQ1 (0,8 dk)
+## 8a. Sonuç tablosu (0,7 dk)
+- Tabloyu iki cümleyle oku: "En altta demodaki model; en üstte 'şimdiki değer aynen kalır' tahmini."
+- 1 saatte RMSE 19.65'ten 17.08'e, 6 saatte 54.88'den 46.60'e, 24 saatte 88.12'den 73.29'e
+- 24 saatte R² 0.22: uzun ufuk zor, bunu saklama
+- **Söyle:** "Güçlü bir basit rakibi her ufukta geçtik; en çok kazanç kısa ve orta ufukta kullanışlı."
+
+## 8. RQ1 (0,6 dk)
 - Persistence'a göre %13.1 / %15.1 / %16.8
 - Komşular 1 ve 6 saatte anlamlı, 24 saatte değil
 - Olumsuz sonuç söyle: aşırı olaylarda düşük tahmin, 24 saatte persistence'ın gerisinde
 - **Söyle:** "Komşuların işe yaradığını varsaymadık, ablasyonla ölçtük."
 
-## 9. RQ2 (0,8 dk)
+## 9. RQ2 (0,7 dk)
 - Kuralı bir cümlede: tahmin eşiğin δ altına inince uyar; δ doğrulamada, F2 ile
 - 1 ve 6 saatte iyi; 24 saatte persistence'ın gerisinde: dürüstçe söyle
 - q90 uyarı: recall artar, yanlış alarm da artar (takas)
 - **Söyle:** "Olay kaçırmak yanlış alarmdan pahalı olduğu için F2 kullandık."
 
-## 10. RQ3 (1 dk)
+## 10. RQ3 (0,8 dk)
 - %20 kayıpta 1 saatlik hata artışı +5.60 µg/m³: tahmin yavaş bozulur
 - Asıl bulgu: 3600× hızda servis geride kalıyor (4/6 koşu)
 - Edge filtresi: persistence'ta %84.1, LightGBM'de %34.5 geri kazanım; her modelde aynı etki değil

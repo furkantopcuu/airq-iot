@@ -126,7 +126,7 @@ def test_every_referenced_figure_and_table_exists(outline):
 def test_the_notes_cover_every_main_slide():
     notes = (ROOT / "slides" / "notes.md").read_text(encoding="utf-8")
     heads = re.findall(r"^## (\d+[a-c]?)\.", notes, flags=re.M)
-    for n in ("1", "2", "3", "3a", "4", "5", "5a", "5b", "6", "6b", "6c", "6a", "7a", "7b", "7", "8", "9",
+    for n in ("1", "1a", "2", "3", "3a", "3b", "8a", "4", "5", "5a", "5b", "6", "6b", "6c", "6a", "7a", "7b", "7", "8", "9",
               "10", "10a", "11", "12", "13"):  # fmt: skip
         assert n in heads, n
 

@@ -5,7 +5,7 @@ import pandas as pd
 
 from airq.data.clean import WIND_DEG, clean
 from airq.data.load import VALUE_COLS
-from airq.pipelines.data import COLUMNS, dataset_columns, feature_groups
+from airq.pipelines.data import COLUMNS, dataset_columns, feature_groups, split_summary
 
 START, N = "2016-03-01 00:00", 300
 CFG = {
@@ -49,3 +49,15 @@ def test_feature_groups_add_up_to_the_total():
     assert total == t.loc[t.group != "total", "n_features"].sum()
     assert t.loc[t.group == "pm25_lags", "n_features"].item() == 3
     assert t.loc[t.group == "neighbors", "n_features"].item() > 0
+
+
+def test_split_summary_counts_station_hours_and_observed_targets():
+    df = frame()
+    df["split"] = np.where(
+        df["ts"] < pd.Timestamp(START) + pd.Timedelta(hours=200), "train", "test"
+    )
+    t = split_summary(df).set_index("split")
+    assert t.loc["train", "rows"] == 600 and t.loc["test", "rows"] == 300
+    assert t.loc["val", "rows"] == 0
+    assert t.loc["train", "share_pct"] == 66.7
+    assert t.loc["train", "pm25_observed"] == 600  # the synthetic gap is in CO, not in PM2.5

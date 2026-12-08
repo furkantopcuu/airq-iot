@@ -150,6 +150,10 @@ def dataset(cfg: dict) -> None:
     ):  # fmt: skip
         cell(f"nFeat{word}", "feature_groups", "n_features", ".0f", group=group)
     for part in ("train", "val", "test"):
+        cell(macro_name("rows", part), "split_summary", "rows", ".0f", split=part)
+        cell(macro_name("share", part), "split_summary", "share_pct", ".0f", split=part)
+        cell(macro_name("observed", part), "split_summary", "pm25_observed", ".0f", split=part)
+    for part in ("train", "val", "test"):
         for i, end in enumerate(("Start", "End")):
             v = cfg["split"][part][i][:7]
             put(macro_name(part, end), v, "", "configs/default.yaml", f"split.{part}[{i}]", "date",
