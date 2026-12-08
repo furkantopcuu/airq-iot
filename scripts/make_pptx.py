@@ -884,9 +884,9 @@ def slide_overview() -> Slide:
     parts = [
         ("1", "Veri seti ve ön işleme", "sütunlar, satırlar, neyi nasıl kullandık", BLUE),
         ("2", "IoT", "hangi teknoloji, ne işe yarıyor", TEAL_DK),
-        ("3", "Makine öğrenmesi", "ne kullandık, neden kullandık", PURPLE),
+        ("3", "Makine öğrenmesi", "ne kullandık, neden, ne sonuç aldık", PURPLE),
         ("4", "Canlı demo", "sistem çalışırken", RED),
-        ("5", "Sonuçlar", "ne elde ettik, neyi yapamadık", AMBER_DK),
+        ("5", "Ağ testleri ve sonuç", "ağ bozulunca ne oldu, neyi yapamadık", AMBER_DK),
     ]
     for i, (n, head, body, col) in enumerate(parts):
         y = 4.3 + i * 0.5
@@ -1025,13 +1025,13 @@ SECTIONS = {
     **dict.fromkeys(["1", "1a", "2", "3"], "Proje"),
     **dict.fromkeys(["3a", "3b", "6"], "1 · Veri seti ve ön işleme"),
     **dict.fromkeys(["4", "5", "5a", "5b", "6a-1"], "2 · IoT"),
-    **dict.fromkeys(["6b", "6c", "6a-2"], "3 · Makine öğrenmesi"),
+    **dict.fromkeys(["6b", "6c", "6a-2", "8a", "8", "9"], "3 · Makine öğrenmesi"),
     **dict.fromkeys(["7a", "7b", "7"], "4 · Canlı demo"),
-    **dict.fromkeys(["8a", "8", "9", "10", "10a", "11", "12", "13"], "5 · Sonuçlar"),
+    **dict.fromkeys(["10", "10a", "11", "12", "13"], "5 · Ağ testleri ve sonuç"),
 }
 ORDER = [
     "1", "1a", "2", "3", "3a", "3b", "6", "4", "5", "5a", "5b", "6a-1", "6b", "6c", "6a-2",
-    "7a", "7b", "7", "8a", "8", "9", "10", "10a", "11", "12", "13",
+    "8a", "8", "9", "7a", "7b", "7", "10", "10a", "11", "12", "13",
     "B1", "B2", "B3", "B4", "B5", "B6", "B7",
 ]  # fmt: skip
 

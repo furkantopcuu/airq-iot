@@ -10,8 +10,8 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 
 ## 1a. Projemiz ne (0,5 dk)
 - Tek nefeste: "12 sanal cihaz gerçek hava ölçümlerini MQTT ile gönderiyor; sistem bunları denetliyor, kaydediyor, saatler sonrasını tahmin ediyor ve uyarıyor."
-- Sunum sırasını göster: veri, IoT, makine öğrenmesi, demo, sonuçlar
-- **Söyle:** "Önce veriyi, sonra sistemi, sonra modeli anlatacağız; sonuçları en sonda göreceğiz."
+- Sunum sırasını göster: veri, IoT, makine öğrenmesi ve sonuçları, demo, ağ testleri
+- **Söyle:** "Önce veriyi, sonra sistemi, sonra modeli ve sonuçlarını anlatacağız; ardından demo ve ağ testleri."
 
 ## 2. Problem (0,5 dk)
 - PM2.5 izleme düşük maliyetli sensör ağlarına dayanıyor; tahmin ve erken uyarı karar için gerekli
@@ -86,6 +86,24 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - Uyarıdan sonra {{nCooldownH}} saat soğuma: aynı olay için art arda alarm yok
 - **Söyle:** "Olay kaçırmak yanlış alarmdan pahalı olduğu için duyarlılığa ağırlık verdik."
 
+## 8a. Sonuç tablosu (0,7 dk)
+- Tabloyu iki cümleyle oku: "En altta demodaki model; en üstte 'şimdiki değer aynen kalır' tahmini."
+- 1 saatte RMSE {{nRmsePersistHOne}}'ten {{nRmseMtwobHOne}}'e, 6 saatte {{nRmsePersistHSix}}'den {{nRmseMtwobHSix}}'e, 24 saatte {{nRmsePersistHTwentyFour}}'den {{nRmseMtwobHTwentyFour}}'e
+- 24 saatte R² {{nRTwoMtwobHTwentyFour}}: uzun ufuk zor, bunu saklama
+- **Söyle:** "Güçlü bir basit rakibi her ufukta geçtik; en çok kazanç kısa ve orta ufukta kullanışlı."
+
+## 8. RQ1 (0,6 dk)
+- Persistence'a göre %{{nImprMtwobHOne}} / %{{nImprMtwobHSix}} / %{{nImprMtwobHTwentyFour}}
+- Komşular 1 ve 6 saatte anlamlı, 24 saatte değil
+- Olumsuz sonuç söyle: aşırı olaylarda düşük tahmin, 24 saatte persistence'ın gerisinde
+- **Söyle:** "Komşuların işe yaradığını varsaymadık, ablasyonla ölçtük."
+
+## 9. RQ2 (0,7 dk)
+- Kuralı bir cümlede: tahmin eşiğin δ altına inince uyar; δ doğrulamada, F2 ile
+- 1 ve 6 saatte iyi; 24 saatte persistence'ın gerisinde: dürüstçe söyle
+- q90 uyarı: recall artar, yanlış alarm da artar (takas)
+- **Söyle:** "Olay kaçırmak yanlış alarmdan pahalı olduğu için F2 kullandık."
+
 ## 7a. Demo nasıl çalışıyor (0,6 dk)
 - 7 süreç: broker, filo (12 sanal cihaz), edge, ingest, tahminci, API, pano; `fullbaslat.ps1` tek komutla açar
 - Gerçek kayıt saniyede bir saat hızıyla oynar; ısınmadan sonra demo duraklar, "Planlı akışı başlat" ile başlar
@@ -105,24 +123,6 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - B) Serbest test: jüriden istasyon ve değer iste; geçersiz değer reddedilir; "Sıfırla" her zaman çalışır
 - Çökerse: `--offline` + GIF + ekran görüntüleri; panik yok, "yedek planımız var" de
 - **Söyle:** "Komut da MQTT'den gidiyor: cihaz uygular, ack ile yanıtlar."
-
-## 8a. Sonuç tablosu (0,7 dk)
-- Tabloyu iki cümleyle oku: "En altta demodaki model; en üstte 'şimdiki değer aynen kalır' tahmini."
-- 1 saatte RMSE {{nRmsePersistHOne}}'ten {{nRmseMtwobHOne}}'e, 6 saatte {{nRmsePersistHSix}}'den {{nRmseMtwobHSix}}'e, 24 saatte {{nRmsePersistHTwentyFour}}'den {{nRmseMtwobHTwentyFour}}'e
-- 24 saatte R² {{nRTwoMtwobHTwentyFour}}: uzun ufuk zor, bunu saklama
-- **Söyle:** "Güçlü bir basit rakibi her ufukta geçtik; en çok kazanç kısa ve orta ufukta kullanışlı."
-
-## 8. RQ1 (0,6 dk)
-- Persistence'a göre %{{nImprMtwobHOne}} / %{{nImprMtwobHSix}} / %{{nImprMtwobHTwentyFour}}
-- Komşular 1 ve 6 saatte anlamlı, 24 saatte değil
-- Olumsuz sonuç söyle: aşırı olaylarda düşük tahmin, 24 saatte persistence'ın gerisinde
-- **Söyle:** "Komşuların işe yaradığını varsaymadık, ablasyonla ölçtük."
-
-## 9. RQ2 (0,7 dk)
-- Kuralı bir cümlede: tahmin eşiğin δ altına inince uyar; δ doğrulamada, F2 ile
-- 1 ve 6 saatte iyi; 24 saatte persistence'ın gerisinde: dürüstçe söyle
-- q90 uyarı: recall artar, yanlış alarm da artar (takas)
-- **Söyle:** "Olay kaçırmak yanlış alarmdan pahalı olduğu için F2 kullandık."
 
 ## 10. RQ3 (0,8 dk)
 - %20 kayıpta 1 saatlik hata artışı +{{nDmgTwenty}} µg/m³: tahmin yavaş bozulur

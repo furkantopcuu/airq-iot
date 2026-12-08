@@ -20,12 +20,12 @@ Süre: yaklaşık 16 dakika + 5 dakika soru (TALIMAT §12.0'ın 12-15 dakikası,
 | 6a | Neyi neden kullandık | 0,4 |
 | 6b | ML: girdiler ve model | 0,7 |
 | 6c | ML: erken uyarı kuralı | 0,6 |
-| 7a | Demo nasıl çalışıyor | 0,6 |
-| 7b | Senaryo Kontrol: komut yolu | 0,5 |
-| 7 | Canlı demo | 3,0 |
 | 8a | Sonuç tablosu | 0,7 |
 | 8 | RQ1: komşu bilgisi ve ufuk | 0,6 |
 | 9 | RQ2: erken uyarı | 0,7 |
+| 7a | Demo nasıl çalışıyor | 0,6 |
+| 7b | Senaryo Kontrol: komut yolu | 0,5 |
+| 7 | Canlı demo | 3,0 |
 | 10 | RQ3: ağ ve veri kalitesi | 0,8 |
 | 10a | Ölçümün bulduğu kusur | 0,5 |
 | 11 | Sınırlamalar | 0,4 |
@@ -43,7 +43,7 @@ Toplam: yaklaşık 16,4 dakika (demo dahil) + soru-cevap. Zaman daralırsa 5a, 7
 
 ## 1a. Projemiz: hava kalitesini izleyen, PM2.5'i önceden tahmin edip uyaran bir IoT sistemi
 - Ölçüm (12 sanal cihaz) → iletim (MQTT) → denetim ve kayıt (edge, SQLite) → tahmin (LightGBM) → uyarı ve pano
-- Sunum sırası: veri seti ve ön işleme, IoT, makine öğrenmesi, canlı demo, sonuçlar
+- Sunum sırası: veri seti ve ön işleme, IoT, makine öğrenmesi ve sonuçları, canlı demo, ağ testleri ve sonuç
 - **Neden?** Fiziksel sensörümüz yok; gerçek ölçümleri yeniden oynatıyoruz. Soru: sensör ağı bozulursa tahmin ve uyarı hâlâ çalışır mı?
 
 ## 2. PM2.5'i önceden bilmek, ölçümün ağdan sağlıklı gelmesine bağlıdır
@@ -127,24 +127,6 @@ Toplam: yaklaşık 16,4 dakika (demo dahil) + soru-cevap. Zaman daralırsa 5a, 7
 - Haze epizodu: en az {{nHazeMinStations}} istasyonda 150 µg/m³ üstü, en az {{nHazeMinHours}} saat; test yılında {{nEventsHaze}} epizot
 - **Neden?** Olay kaçırmak yanlış alarmdan pahalı; δ payı modelin tepeleri küçük tahmin etmesini telafi eder. Demoda uyarı gerçek haze'den {{nScnHazeLead}} saat önce çıkar.
 
-## 7a. Demo nasıl çalışıyor: tek komutla 7 süreç; veriyi MQTT taşır, pano API'den okur
-- Süreçler: broker, filo (12 sanal cihaz), edge, ingest, tahminci, API, pano; `fullbaslat.ps1` hepsini açar
-- Veri: Aralık 2016'dan test yılının sonuna gerçek kayıt, 3600× hızla; ısınma sonrası demo duraklar
-- Pano: 12 istasyon kartı, ağ görünümü, uyarılar, sistem sağlığı, Senaryo Kontrol
-- **Neden?** Gerçek haze kayıtlarını sanal cihazlarla aynı protokolle yeniden oynatırız; süreçler ayrı olduğu için gerçek dağıtımdaki gibi davranır.
-
-## 7b. Senaryo Kontrol: komut da MQTT'den geçer; cihaz uygular, ack ile yanıtlar
-- Pano → API (anahtar ister) → broker (`airq/cmd/...`, yalnızca `control` rolü yazar) → cihaz ya da edge → `airq/cmd/ack/...`
-- Yapılabilenler: müdahale (7 mod), ağ bozulması, edge filtresi açık/kapalı, hız ve duraklatma, 7 hazır senaryo
-- **Neden?** Kontrol yolu da IoT'nin kendi kanalı; fiziksel sınır dışı değer reddedilir.
-
-## 7. Canlı demo: tek komut, planlı akış yaklaşık 3 dakika
-- Başlatma: `fullbaslat.ps1` (sağ tık > Run with PowerShell): ortamı kurar, açık demoyu kapatır, broker, edge, ingest, tahmin, filo, API ve panoyu açar; ısınma (~1 dk) bitince demo duraklar, hazır olunca **▶ Devam**. Ctrl+C hepsini kapatır; elle: `python -m scripts.demo`
-- A) Planlı akış: `gercek_haze_replay` (uyarı epizottan {{nScnHazeLead}} saat önce), `sensor_takilmasi` (edge önce kapalı sonra açık), `cihaz_kopmasi` (LWT, kartlar offline), `ag_bozulmasi` (teslim oranı {{nScnDelivery}}, p95 {{nScnLatencyP}} ms)
-- B) Serbest test (jüri seçer): istasyon + değer, örneğin "Dongsi PM2.5 6 saatte 300'e çıksın"; geçersiz değer reddedilir; "Sıfırla" temiz duruma döner
-- Yedekler: `python -m scripts.demo --offline` (kayıtlı koşu, broker yok), `docs/assets/demo_dashboard.gif`, `slides/demo_screens/`, `slides/demo_backup.mp4`
-- **Neden?** Komut MQTT'den gider (`cmd`/`ack`): kontrol yolu da IoT'nin kendi kanalı; her senaryonun hipotezi önceden yazıldı ({{nScnConfirmed}} / {{nScnTotal}} kontrol doğrulandı, {{nScnRefuted}} çürütüldü ve olduğu gibi raporlandı).
-
 ## 8a. Sonuç: LightGBM, persistence'tan 1, 6, 24 saatte %{{nImprMtwobHOne}}, %{{nImprMtwobHSix}}, %{{nImprMtwobHTwentyFour}} daha az hata yapıyor
 - Altı model aynı test yılında: persistence, mevsimsel naif, Ridge, LightGBM (tek istasyon, 3 komşu, 11 komşu)
 - Demodaki model (11 komşu): RMSE {{nRmseMtwobHOne}} / {{nRmseMtwobHSix}} / {{nRmseMtwobHTwentyFour}} µg/m³, R² {{nRTwoMtwobHOne}} / {{nRTwoMtwobHSix}} / {{nRTwoMtwobHTwentyFour}}
@@ -163,6 +145,24 @@ Toplam: yaklaşık 16,4 dakika (demo dahil) + soru-cevap. Zaman daralırsa 5a, 7
 - Test yılında {{nEventsHundred}} aşım olayı ve {{nEventsHaze}} bölgesel haze epizodu; 24 saatte M2b {{nHazeCaughtMtwobHTwentyFour}} haze epizodu yakalar, persistence {{nHazeCaughtPersistHTwentyFour}}
 - q90 tabanlı uyarı 24 saatte recall'u {{nQwRecMtwobHTwentyFour}}'den {{nQwRecQnineHTwentyFour}}'e çıkarır, yanlış alarm {{nQwFaMtwobHTwentyFour}}'den {{nQwFaQnineHTwentyFour}}'e yükselir
 - **Neden?** Olay kaçırmak (sağlık riski) yanlış alarmdan pahalı: F2 duyarlılığa ağırlık verir; δ payı modelin tepeleri küçük tahmin etmesini telafi eder. δ yalnızca doğrulamada seçilir.
+
+## 7a. Demo nasıl çalışıyor: tek komutla 7 süreç; veriyi MQTT taşır, pano API'den okur
+- Süreçler: broker, filo (12 sanal cihaz), edge, ingest, tahminci, API, pano; `fullbaslat.ps1` hepsini açar
+- Veri: Aralık 2016'dan test yılının sonuna gerçek kayıt, 3600× hızla; ısınma sonrası demo duraklar
+- Pano: 12 istasyon kartı, ağ görünümü, uyarılar, sistem sağlığı, Senaryo Kontrol
+- **Neden?** Gerçek haze kayıtlarını sanal cihazlarla aynı protokolle yeniden oynatırız; süreçler ayrı olduğu için gerçek dağıtımdaki gibi davranır.
+
+## 7b. Senaryo Kontrol: komut da MQTT'den geçer; cihaz uygular, ack ile yanıtlar
+- Pano → API (anahtar ister) → broker (`airq/cmd/...`, yalnızca `control` rolü yazar) → cihaz ya da edge → `airq/cmd/ack/...`
+- Yapılabilenler: müdahale (7 mod), ağ bozulması, edge filtresi açık/kapalı, hız ve duraklatma, 7 hazır senaryo
+- **Neden?** Kontrol yolu da IoT'nin kendi kanalı; fiziksel sınır dışı değer reddedilir.
+
+## 7. Canlı demo: tek komut, planlı akış yaklaşık 3 dakika
+- Başlatma: `fullbaslat.ps1` (sağ tık > Run with PowerShell): ortamı kurar, açık demoyu kapatır, broker, edge, ingest, tahmin, filo, API ve panoyu açar; ısınma (~1 dk) bitince demo duraklar, hazır olunca **▶ Devam**. Ctrl+C hepsini kapatır; elle: `python -m scripts.demo`
+- A) Planlı akış: `gercek_haze_replay` (uyarı epizottan {{nScnHazeLead}} saat önce), `sensor_takilmasi` (edge önce kapalı sonra açık), `cihaz_kopmasi` (LWT, kartlar offline), `ag_bozulmasi` (teslim oranı {{nScnDelivery}}, p95 {{nScnLatencyP}} ms)
+- B) Serbest test (jüri seçer): istasyon + değer, örneğin "Dongsi PM2.5 6 saatte 300'e çıksın"; geçersiz değer reddedilir; "Sıfırla" temiz duruma döner
+- Yedekler: `python -m scripts.demo --offline` (kayıtlı koşu, broker yok), `docs/assets/demo_dashboard.gif`, `slides/demo_screens/`, `slides/demo_backup.mp4`
+- **Neden?** Komut MQTT'den gider (`cmd`/`ack`): kontrol yolu da IoT'nin kendi kanalı; her senaryonun hipotezi önceden yazıldı ({{nScnConfirmed}} / {{nScnTotal}} kontrol doğrulandı, {{nScnRefuted}} çürütüldü ve olduğu gibi raporlandı).
 
 ## 10. %20 kayıpta 1 saatlik hata +{{nDmgTwenty}} µg/m³; edge filtresi hatalı girdinin zararının %{{nRobRecPersistHOne}} ve %{{nRobRecMtwobHOne}}'ini geri alır
 - Şekil: `../reports/figures/rq3a_system.png`, `../reports/figures/rq3b_damage.png`
