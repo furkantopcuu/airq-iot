@@ -12,6 +12,7 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 
 ## 1a. Projemiz ne (0,5 dk)
 - Tek nefeste: "12 sanal cihaz gerçek hava ölçümlerini MQTT ile gönderiyor; sistem bunları denetliyor, kaydediyor, saatler sonrasını tahmin ediyor ve uyarıyor."
+- Önce problem (bir cümle): "Hava kirliliği ciddi bir sağlık riski; önceden haber vermek önlem almaya zaman kazandırır."
 - Sunum sırasını göster: veri, IoT, makine öğrenmesi ve sonuçları, demo, ağ testleri
 - **Söyle:** "Önce veriyi, sonra sistemi, sonra modeli ve sonuçlarını anlatacağız; ardından demo ve ağ testleri."
 
@@ -79,6 +80,6 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - **Söyle:** "Ağı yazılımla emüle ettik: kontrollü ve tekrarlanabilir; gerçek ağ değil."
 
 ## 12. Sonuç (0,4 dk)
-- Sınırlamaları tek cümleyle söyle: emülasyon, tek şehir, şifresiz yerel trafik
+- "Sınırlar" kutusunu kendin söyle, sorulmasını bekleme: gerçek sensör yok, tek şehir ve tek test yılı, sentetik hata, şifresiz yerel trafik
 - Tek cümle özet + gelecek çalışma (saha testi, TLS, GNN)
 - Depo ve makale adresini göster

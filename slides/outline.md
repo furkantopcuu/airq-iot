@@ -34,7 +34,7 @@ Toplam: yaklaşık 11 dakika (demo dahil) + soru-cevap.
 ## 1a. Projemiz: hava kalitesini izleyen, PM2.5'i önceden tahmin edip uyaran bir IoT sistemi
 - Ölçüm (12 sanal cihaz) → iletim (MQTT) → denetim ve kayıt (edge, SQLite) → tahmin (LightGBM) → uyarı ve pano
 - Sunum sırası: veri seti ve ön işleme, IoT, makine öğrenmesi ve sonuçları, canlı demo, ağ testleri ve sonuç
-- **Neden?** Fiziksel sensörümüz yok; gerçek ölçümleri yeniden oynatıyoruz. Soru: sensör ağı bozulursa tahmin ve uyarı hâlâ çalışır mı?
+- **Neden?** Hava kirliliği kentlerde en önemli çevresel sağlık risklerinden biri; PM2.5'i önceden bilmek maruziyeti azaltan kararlar için gerekli [R3]. Fiziksel sensörümüz yok; gerçek ölçümleri yeniden oynatıyoruz. Soru: ağ bozulursa uyarı hâlâ çalışır mı?
 
 ## 3a. Veri seti: 12 istasyon, 4 yıl, saatlik; her satır bir istasyonun bir saati (420768 satır)
 - Pekin Çok İstasyonlu Hava Kalitesi veri seti (UCI #501) [R8d][R8]: 12 istasyon × 35064 saat = 420768 satır
@@ -108,6 +108,6 @@ Toplam: yaklaşık 11 dakika (demo dahil) + soru-cevap.
 
 ## 12. Sonuç: tahmin ve uyarı IoT hattıyla birlikte ölçülür; 1-6 saatte işe yarar, uzun ufukta ve aşırı olaylarda yetersizdir
 - LightGBM + komşu: persistence'a göre %13.1 / %15.1 / %16.8; uyarı 1-6 saatte işe yarar
-- Kayıp ve çevrimdışı cihaz gerçek zaman davranışını belirler; ölçüm bir kusuru buldu ve düzelttirdi
+- Sınırlar: gerçek sensör yok (emülasyon); tek şehir, tek test yılı; sentetik hata; MQTT trafiği şifresiz
 - Gelecek çalışma: gerçek düşük maliyetli sensörlerle saha testi (PMS5003 + ESP32) [R20][R1]; TLS ve cihaz başına kimlik; GNN [R12]; aşırı olaylar için asimetrik amaç; anomali tespiti
 - Kod, sonuçlar ve makale: github.com/furkantopcuu/airq-iot (sürüm v0.3.0)

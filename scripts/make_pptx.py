@@ -618,7 +618,7 @@ def slide_overview() -> Slide:
         3.85,
         4.13,
         2.95,
-        "Fiziksel sensörümüz yok; gerçek kayıtlı ölçümleri sanal cihazlarla yeniden oynatıyoruz (emülasyon). Asıl soru: sensör ağı bozulursa tahmin ve uyarı hâlâ çalışır mı?",
+        "Hava kirliliği kentlerde en önemli çevresel sağlık risklerinden biri; PM2.5'i önceden bilmek maruziyeti azaltan kararlar için gerekli [R3]. Sensörümüz yok: gerçek kayıtlı ölçümleri sanal cihazlarla oynatıyoruz. Soru: ağ bozulursa uyarı hâlâ çalışır mı?",
         16,
     )
     return s
@@ -794,7 +794,7 @@ def build() -> list[Slide]:
     for i, (v, lab) in enumerate(
         [
             ("{{nDataStations}}", "istasyon, sanal cihaz olarak"),
-            ("{{nDataHours}}", "saatlik gerçek ölçüm (Pekin)"),
+            ("{{nDataRows}}", "saatlik ölçüm satırı (Pekin)"),
             ("3", "tahmin ufku: 1, 6 ve 24 saat"),
         ]
     ):
@@ -1156,8 +1156,8 @@ def build() -> list[Slide]:
             "Erken uyarı 1 ve 6 saatte işe yarar; 24 saatte yetersiz",
         ),
         (
-            "{{nOffLatOneBefore}} → {{nOffLatOneAfter}} s",
-            "Ölçüm bir kusuru buldu ve düzelttirdi: kayıp ve çevrimdışı cihaz gerçek zaman davranışını belirler",
+            "Sınırlar",
+            "Gerçek sensör yok (emülasyon); tek şehir, tek test yılı; sentetik hata; MQTT trafiği şifresiz",
         ),
     ]
     for i, (v, lab) in enumerate(big):
@@ -1175,7 +1175,7 @@ def build() -> list[Slide]:
                 "FFFFFF",
                 bullet=True,
             ),
-            P("TLS ve erişim denetimi; GNN karşılaştırması [R12]", 14, "FFFFFF", bullet=True),
+            P("TLS ve cihaz başına kimlik; GNN karşılaştırması [R12]", 14, "FFFFFF", bullet=True),
             P(
                 "Aşırı olaylar için asimetrik amaç; anomali tespiti",
                 14,
