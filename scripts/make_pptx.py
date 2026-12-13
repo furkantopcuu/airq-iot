@@ -761,44 +761,51 @@ def build() -> list[Slide]:
 
     # 1 ----------------------------------------------------------- title
     s = Slide("1", dark=True)
+    full = W - 2 * MARGIN
     s.text(
-        0.8,
-        0.8,
-        8,
-        0.35,
-        P("Nesnelerin İnterneti · İstanbul Medeniyet Üniversitesi", 15, AMBER, True, after=0),
-    )
-    s.text(
-        0.8,
-        1.55,
-        7.6,
-        1.9,
-        P("IoT tabanlı hava kalitesi izleme", 46, "FFFFFF", True, after=0),
-        name="title",
-    )
-    s.text(
-        0.8,
-        3.55,
-        7.4,
-        1.2,
+        MARGIN,
+        1.25,
+        full,
+        0.4,
         P(
-            "PM2.5 tahmini ve erken uyarı: ağ ve veri kalitesi bozulduğunda ne olur?",
-            22,
-            "CFE3EA",
+            "Nesnelerin İnterneti · İstanbul Medeniyet Üniversitesi",
+            16,
+            AMBER,
+            True,
+            align="c",
             after=0,
         ),
     )
-    s.text(0.8, 5.3, 7, 0.4, P("Orhan Akbaba · Furkan Topçu", 20, "FFFFFF", True, after=0))
-    s.text(0.8, 5.75, 7, 0.35, P("Bilgisayar Mühendisliği", 15, ON_DARK_MUTED, after=0))
-    s.text(0.8, 6.6, 7, 0.3, P("github.com/furkantopcuu/airq-iot", 14, ON_DARK_MUTED, after=0))
-    for i, (v, lab) in enumerate(
-        [
-            ("{{nDataStations}}", "istasyon, sanal cihaz olarak"),
-            ("{{nDataRows}}", "saatlik ölçüm satırı (Pekin)"),
-            ("3", "tahmin ufku: 1, 6 ve 24 saat"),
-        ]
-    ):
-        stat(s, 9.0, 1.15 + i * 1.95, 3.7, 1.7, v, lab, AMBER, 44, dark=True, lsize=16)
+    s.text(
+        MARGIN,
+        2.25,
+        full,
+        1.0,
+        P("IoT tabanlı hava kalitesi izleme", 48, "FFFFFF", True, align="c", after=0),
+        name="title",
+    )
+    s.rect((W - 1.4) / 2, 3.45, 1.4, 0.06, fill=AMBER)
+    s.text(
+        MARGIN,
+        3.75,
+        full,
+        0.5,
+        P("PM2.5 tahmini ve erken uyarı", 24, "CFE3EA", align="c", after=0),
+    )
+    s.text(
+        MARGIN,
+        5.45,
+        full,
+        0.45,
+        P("Orhan Akbaba · Furkan Topçu", 22, "FFFFFF", True, align="c", after=0),
+    )
+    s.text(
+        MARGIN,
+        5.98,
+        full,
+        0.35,
+        P("Bilgisayar Mühendisliği", 15, ON_DARK_MUTED, align="c", after=0),
+    )
     sl.append(s)
 
     sl.append(slide_overview())
