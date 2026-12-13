@@ -59,7 +59,7 @@ def test_an_unknown_placeholder_is_an_error(tmp_path, monkeypatch):
 def test_the_deck_has_the_skeleton_of_talimat_12_1(outline):
     keys = list(slides(outline))
     assert keys == [
-        "1.", "1a.", "3a.", "3b.", "4.", "6a.", "6b.", "6c.", "8a.", "9.", "7.", "10.", "12.", "13.",
+        "1.", "1a.", "3a.", "3b.", "4.", "6a.", "6b.", "6c.", "8a.", "9.", "7.", "10.", "12.",
     ]  # fmt: skip
 
 
@@ -95,7 +95,7 @@ def test_every_referenced_figure_and_table_exists(outline):
 def test_the_notes_cover_every_main_slide():
     notes = (ROOT / "slides" / "notes.md").read_text(encoding="utf-8")
     heads = re.findall(r"^## (\d+[a-c]?)\.", notes, flags=re.M)
-    for n in ("1", "1a", "3a", "3b", "4", "6a", "6b", "6c", "8a", "9", "7", "10", "12", "13"):
+    for n in ("1", "1a", "3a", "3b", "4", "6a", "6b", "6c", "8a", "9", "7", "10", "12"):
         assert n in heads, n
 
 

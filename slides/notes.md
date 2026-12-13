@@ -82,6 +82,3 @@ Ezber metin değil, anahtar noktalar listesi (TALIMAT §12.0): her slaytı kendi
 - Sınırlamaları tek cümleyle söyle: emülasyon, tek şehir, şifresiz yerel trafik
 - Tek cümle özet + gelecek çalışma (saha testi, TLS, GNN)
 - Depo ve makale adresini göster
-
-## 13. Sorular
-- `slides/qa.md`'yi hazır tut; bilmediğini "ölçmedik" diye söyle, uydurma

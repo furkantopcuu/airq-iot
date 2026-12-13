@@ -41,7 +41,7 @@ def test_the_skeleton_matches_the_outline(deck):
     keys = [s.key for s in deck]
     # project, data, IoT, ML and its results, demo, network test, result; no backup slides
     assert keys == [
-        "1", "1a", "3a", "3b", "4", "6a-1", "6b", "6c", "6a-2", "8a", "9", "7", "10", "12", "13",
+        "1", "1a", "3a", "3b", "4", "6a-1", "6b", "6c", "6a-2", "8a", "9", "7", "10", "12",
     ]  # fmt: skip
 
 

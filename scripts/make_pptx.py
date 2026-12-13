@@ -745,11 +745,11 @@ SECTIONS = {
     **dict.fromkeys(["4", "6a-1"], "2 · IoT"),
     **dict.fromkeys(["6b", "6c", "6a-2", "8a", "9"], "3 · Makine öğrenmesi"),
     **dict.fromkeys(["7"], "4 · Canlı demo"),
-    **dict.fromkeys(["10", "12", "13"], "5 · Ağ testleri ve sonuç"),
+    **dict.fromkeys(["10", "12"], "5 · Ağ testleri ve sonuç"),
 }
 ORDER = [
     # project, data, IoT, ML and its results, demo, network test, result (no backup slides)
-    "1", "1a", "3a", "3b", "4", "6a-1", "6b", "6c", "6a-2", "8a", "9", "7", "10", "12", "13",
+    "1", "1a", "3a", "3b", "4", "6a-1", "6b", "6c", "6a-2", "8a", "9", "7", "10", "12",
 ]  # fmt: skip
 
 
@@ -1189,13 +1189,6 @@ def build() -> list[Slide]:
     s.text(8.8, 4.55, 3.75, 0.3, P("Kod, sonuçlar, makale", 14, ON_DARK_MUTED, True, after=0))
     s.text(8.8, 4.95, 3.75, 0.7, P("github.com/furkantopcuu/airq-iot", 16, "FFFFFF", True, after=0))
     s.text(8.8, 5.65, 3.75, 0.5, P("sürüm v0.3.0", 13, ON_DARK_MUTED, after=0))
-    sl.append(s)
-
-    # 16 ---------------------------------------------------------- questions
-    s = Slide("13", dark=True)
-    s.text(0.8, 2.2, 8, 1.3, P("Sorular", 54, "FFFFFF", True, after=0), name="title")
-    s.text(0.8, 3.6, 7.2, 0.5, P("Teşekkürler", 22, AMBER, True, after=0))
-    s.text(0.8, 6.6, 7, 0.3, P("github.com/furkantopcuu/airq-iot", 14, ON_DARK_MUTED, after=0))
     sl.append(s)
 
     by_key = {s.key: s for s in sl}
