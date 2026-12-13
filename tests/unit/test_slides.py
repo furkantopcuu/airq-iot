@@ -108,11 +108,9 @@ def test_every_technical_slide_has_a_why_box(outline):
 def test_the_time_budget_fits_the_talk(outline):
     total = sum(
         float(m.replace(",", "."))
-        for m in re.findall(r"^\| \w+ \| [^|]+ \| ([\d,]+) \|$", outline, flags=re.M)[:-1]
+        for m in re.findall(r"^\| \w+ \| [^|]+ \| ([\d,]+) \|$", outline, flags=re.M)
     )
-    assert 12 <= total <= 17, (
-        total
-    )  # ~16 min without the Q&A (TALIMAT 12.0: 12-15, widened 2026-12-06)
+    assert 9 <= total <= 12, total  # short talk without the Q&A (2026-12-13)
 
 
 def test_every_referenced_figure_and_table_exists(outline):

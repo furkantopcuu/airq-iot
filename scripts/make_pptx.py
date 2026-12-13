@@ -1022,16 +1022,18 @@ def slide_results() -> Slide:
 
 # footer label of each slide, and the order of the talk
 SECTIONS = {
-    **dict.fromkeys(["1", "1a", "2", "3"], "Proje"),
-    **dict.fromkeys(["3a", "3b", "6"], "1 · Veri seti ve ön işleme"),
-    **dict.fromkeys(["4", "5", "5a", "5b", "6a-1"], "2 · IoT"),
-    **dict.fromkeys(["6b", "6c", "6a-2", "8a", "8", "9"], "3 · Makine öğrenmesi"),
-    **dict.fromkeys(["7a", "7b", "7"], "4 · Canlı demo"),
-    **dict.fromkeys(["10", "10a", "11", "12", "13"], "5 · Ağ testleri ve sonuç"),
+    **dict.fromkeys(["1", "1a"], "Proje"),
+    **dict.fromkeys(["3a", "3b"], "1 · Veri seti ve ön işleme"),
+    **dict.fromkeys(["4", "6a-1"], "2 · IoT"),
+    **dict.fromkeys(["6b", "6c", "6a-2", "8a", "9"], "3 · Makine öğrenmesi"),
+    **dict.fromkeys(["7"], "4 · Canlı demo"),
+    **dict.fromkeys(["10", "12", "13"], "5 · Ağ testleri ve sonuç"),
 }
 ORDER = [
-    "1", "1a", "2", "3", "3a", "3b", "6", "4", "5", "5a", "5b", "6a-1", "6b", "6c", "6a-2",
-    "8a", "8", "9", "7a", "7b", "7", "10", "10a", "11", "12", "13",
+    # the short talk (15 slides): project, data, IoT, ML and its results, demo, network, result
+    "1", "1a", "3a", "3b", "4", "6a-1", "6b", "6c", "6a-2", "8a", "9", "7", "10", "12", "13",
+    # backups, opened only when asked
+    "2", "3", "6", "5", "5a", "5b", "7a", "7b", "8", "10a", "11",
     "B1", "B2", "B3", "B4", "B5", "B6", "B7",
 ]  # fmt: skip
 
@@ -1876,14 +1878,23 @@ def build() -> list[Slide]:
     s.text(0.8, 3.6, 7.2, 0.5, P("Teşekkürler", 22, AMBER, True, after=0))
     s.rect(8.6, 1.3, 4.13, 5.0, fill=INK2, radius=0.12)
     s.text(8.85, 1.5, 3.6, 0.4, P("Yedek slaytlar", 18, AMBER, True, after=0))
+
+    def pages(first: str, last: str) -> str:
+        return f"{ORDER.index(first) + 1}-{ORDER.index(last) + 1}"
+
     s.text(
         8.85,
         2.05,
         3.65,
         4.1,
         [
-            P(t, 15, "FFFFFF", after=8)
+            P(t, 13, "FFFFFF", after=5)
             for t in [
+                f"{pages('2', '3')} · Problem ve sorular",
+                f"{ORDER.index('6') + 1} · Veri bölme",
+                f"{pages('5', '5b')} · MQTT ayrıntıları",
+                f"{pages('7a', '7b')} · Demo nasıl çalışıyor",
+                f"{pages('8', '11')} · Komşular, kusur, sınırlar",
                 "B1 · Hiperparametreler",
                 "B2 · Aşırı olaylar",
                 "B3 · LOSO",

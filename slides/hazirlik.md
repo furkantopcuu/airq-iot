@@ -295,5 +295,5 @@ ağ koşullarıyla birlikte ölçmeden görünmezdi: çalışmanın üçüncü k
 1. 1. bölümü sesli, kendi cümlelerinle anlat (30 sn). Takılırsan 2. bölümdeki terimlere bak.
 2. 3. bölümdeki 10 soruyu **önce kendin** cevapla, sonra karşılaştır; zayıf kalanları işaretle.
 3. 5. bölümdeki 6-8 sayıyı ezberle: R², iyileşme yüzdeleri, F2, %20 kayıp, 148.9 → 37.0 s.
-4. Sunumu `slides/notes.md` ile zamanlayarak bir kez baştan sona söyle (hedef: 12-15 dk, demo dahil).
+4. Sunumu `slides/notes.md` ile zamanlayarak bir kez baştan sona söyle (hedef: yaklaşık 11 dk, demo dahil).
 5. `slides/qa.md`'den rastgele 10 soru seç; Claude Code'a "sorularla beni sına" de, o da sorarak puanlasın.

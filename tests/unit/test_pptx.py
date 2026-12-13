@@ -69,10 +69,26 @@ def test_the_skeleton_matches_the_outline(deck):
     ):
         assert needed in keys, needed
     assert [k for k in keys if k.startswith("B")] == [f"B{i}" for i in range(1, 8)]
-    # talk order: project, data, preprocessing, IoT, ML and its results, demo, network tests
-    order = ["1a", "3a", "3b", "6", "4", "5b", "6b", "6c", "8a", "9", "7a", "7", "10", "12"]
-    assert [keys.index(k) for k in order] == sorted(keys.index(k) for k in order)
-    assert len(keys) <= 33  # 26 main slides (~16 minutes, every component explained) + 7 backups
+    # the short talk: project, data, IoT, ML and its results, demo, network test, result
+    main = [
+        "1",
+        "1a",
+        "3a",
+        "3b",
+        "4",
+        "6a-1",
+        "6b",
+        "6c",
+        "6a-2",
+        "8a",
+        "9",
+        "7",
+        "10",
+        "12",
+        "13",
+    ]
+    assert keys[: len(main)] == main
+    assert len(keys) == 33  # 15 main slides (~11 minutes) + 18 backups
 
 
 def test_every_number_comes_from_a_macro(deck):
