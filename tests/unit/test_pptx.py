@@ -39,56 +39,10 @@ def test_every_slide_has_speaker_notes(deck):
 
 def test_the_skeleton_matches_the_outline(deck):
     keys = [s.key for s in deck]
-    for needed in (
-        "1",
-        "2",
-        "3",
-        "4",
-        "5",
-        "6",
-        "1a",
-        "3a",
-        "3b",
-        "8a",
-        "5a",
-        "5b",
-        "6b",
-        "6c",
-        "6a-1",
-        "6a-2",
-        "7a",
-        "7b",
-        "7",
-        "8",
-        "9",
-        "10",
-        "10a",
-        "11",
-        "12",
-        "13",
-    ):
-        assert needed in keys, needed
-    assert [k for k in keys if k.startswith("B")] == [f"B{i}" for i in range(1, 8)]
-    # the short talk: project, data, IoT, ML and its results, demo, network test, result
-    main = [
-        "1",
-        "1a",
-        "3a",
-        "3b",
-        "4",
-        "6a-1",
-        "6b",
-        "6c",
-        "6a-2",
-        "8a",
-        "9",
-        "7",
-        "10",
-        "12",
-        "13",
-    ]
-    assert keys[: len(main)] == main
-    assert len(keys) == 33  # 15 main slides (~11 minutes) + 18 backups
+    # project, data, IoT, ML and its results, demo, network test, result; no backup slides
+    assert keys == [
+        "1", "1a", "3a", "3b", "4", "6a-1", "6b", "6c", "6a-2", "8a", "9", "7", "10", "12", "13",
+    ]  # fmt: skip
 
 
 def test_every_number_comes_from_a_macro(deck):
@@ -107,8 +61,7 @@ def test_every_number_comes_from_a_macro(deck):
 def test_the_technical_slides_have_a_why_box(deck):
     by_key = {s.key: s for s in deck}
     for key in (
-        "1a", "3a", "3b", "8a", "4", "5", "5a", "5b", "6", "6b", "6c",
-        "7", "7a", "7b", "8", "9", "10", "10a",
+        "1a", "3a", "3b", "4", "6b", "6c", "8a", "9", "7", "10",
     ):  # fmt: skip
         texts = [
             p.text for el in by_key[key].els if isinstance(el, make_pptx.Text) for p in el.paras

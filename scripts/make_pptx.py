@@ -296,7 +296,7 @@ def footer(s: Slide, n: int, total: int) -> None:
         6,
         0.25,
         P(
-            f"airq-iot · {SECTIONS.get(s.key, 'Yedek')}",
+            f"airq-iot · {SECTIONS[s.key]}",
             11,
             ON_DARK_MUTED if s.dark else MUTED,
             after=0,
@@ -468,171 +468,6 @@ def slide_dataset() -> Slide:
     return s
 
 
-def slide_topics() -> Slide:
-    s = frame("5a", "MQTT konu ağacı: her mesajın kendi konusu, güvence düzeyi ve sahibi var")
-    hdr = ["Konu", "Yayınlayan", "Abone", "QoS", "Retained", "İçerik"]
-    rows = [
-        ["`airq/raw/{istasyon}/telemetry`", "cihaz", "edge", "1", "hayır", "ham ölçüm (JSON)"],
-        [
-            "`airq/edge/{istasyon}/telemetry`",
-            "edge",
-            "ingest, tahminci",
-            "1",
-            "hayır",
-            "doğrulanmış ölçüm + kalite bayrakları",
-        ],
-        [
-            "`airq/{istasyon}/status`",
-            "cihaz (LWT)",
-            "ingest, tahminci",
-            "1",
-            "**evet**",
-            "online / offline",
-        ],
-        [
-            "`airq/{istasyon}/heartbeat`",
-            "cihaz",
-            "izleyen yok",
-            "0",
-            "hayır",
-            "“yaşıyorum” (kopmayı LWT bildirir)",
-        ],
-        [
-            "`airq/warnings/{istasyon}`",
-            "tahminci",
-            "dış abone",
-            "1",
-            "hayır",
-            "uyarı: ufuk, eşik, tahmin, δ",
-        ],
-        [
-            "`airq/cmd/{hedef}`",
-            "kontrol (API)",
-            "cihaz, filo, edge",
-            "1",
-            "hayır",
-            "senaryo komutu",
-        ],
-        [
-            "`airq/cmd/ack/{hedef}`",
-            "cihaz, filo, edge",
-            "API, ingest",
-            "1",
-            "hayır",
-            "komutun onayı",
-        ],
-        ["`airq/edge/stats`", "edge", "ingest", "0", "hayır", "süzme istatistiği"],
-    ]
-    s.table(MARGIN, 1.6, [3.45, 1.75, 1.95, 0.6, 1.0, 3.38], [hdr, *rows], size=12)
-    why_box(
-        s,
-        MARGIN,
-        5.6,
-        W - 2 * MARGIN,
-        1.3,
-        "QoS ve retained her konu için tek dosyada tanımlı. Durum mesajı retained: yeni abone son durumu hemen görür. Her bileşen kendi MQTT kullanıcısıyla girer ve yalnızca kendi konularına yazıp okuyabilir (6 rol).",
-        14,
-    )
-    return s
-
-
-def slide_journey() -> Slide:
-    s = frame("5b", "Bir ölçümün yolculuğu: cihazdan panodaki uyarıya, 6 durak")
-    card(s, MARGIN, 1.6, 5.15, 3.05)
-    s.text(
-        MARGIN + 0.18,
-        1.7,
-        4.8,
-        0.3,
-        P("Cihazın yayınladığı mesaj (biçim örneği)", 13, INK, True, after=0),
-    )
-    js = (
-        '{"device_id": "dev-Dongsi", "station": "Dongsi",\n'
-        ' "seq": 18, "schema_version": 1,\n'
-        ' "ts": "2016-12-20T08:00:00",\n'
-        ' "sent_at": "2026-12-06T22:08:11.512",\n'
-        ' "pm25": 325.0, "pm10": 371.0, "so2": 13.0,\n'
-        ' "no2": 99.0, "co": 7600.0, "o3": 2.0,\n'
-        ' "temp": -3.2, "pres": 1025.0, "dewp": -3.7,\n'
-        ' "rain": 0.0, "wd": "E", "wspm": 1.0}'
-    )
-    s.text(
-        MARGIN + 0.18,
-        2.05,
-        4.85,
-        2.0,
-        [P(line, 12, TEXT, font=MONO, after=0) for line in js.split("\n")],
-    )
-    s.text(
-        MARGIN + 0.18,
-        4.1,
-        4.85,
-        0.5,
-        P(
-            "Ölçümler gerçek bir satırdan; `seq` ve `sent_at` örnektir.",
-            11,
-            MUTED,
-            italic=True,
-            after=0,
-        ),
-    )
-    stat(
-        s,
-        MARGIN,
-        4.8,
-        5.15,
-        1.0,
-        "{{nLatDbMedian}} ms",
-        "cihazdan veritabanına medyan gecikme",
-        TEAL_DK,
-        28,
-        lsize=12,
-    )
-    steps = [
-        (
-            "Cihaz",
-            "Satırı JSON yapar; `seq` ve `sent_at` ekler; `airq/raw/...`'a QoS 1 ile yayınlar",
-            BLUE,
-        ),
-        (
-            "Edge",
-            "5 kuralla denetler; bozuk değer `null` olur, `quality_flags` eklenir; `airq/edge/...`",
-            TEAL_DK,
-        ),
-        ("Ingest", "`(istasyon, ts)` anahtarıyla SQLite'a yazar; tekrar satır eklemez", RED),
-        (
-            "Tahminci",
-            "Komşuların aynı saat ölçümünü en çok 500 ms bekler; `build_features` ile 1/6/24 saat tahmin eder",
-            PURPLE,
-        ),
-        (
-            "Uyarı",
-            "Tahmin > eşik − δ ise uyarı üretir, kaydeder, `airq/warnings/...`'e yayınlar",
-            AMBER_DK,
-        ),
-        ("API ve pano", "Pano yalnızca API'den okur; kartta tahmin ve UYARI rozeti görünür", INK2),
-    ]
-    for i, (head, body, col) in enumerate(steps):
-        y = 1.6 + i * 0.7
-        card(s, 6.0, y, 6.73, 0.62)
-        s.rect(6.12, y + 0.1, 0.42, 0.42, fill=col, oval=True)
-        s.text(
-            6.12, y + 0.1, 0.42, 0.42, P(str(i + 1), 14, "FFFFFF", True, align="c", after=0), "m"
-        )
-        s.text(6.65, y + 0.03, 1.3, 0.56, P(head, 13, INK, True, after=0), "m")
-        s.text(7.9, y + 0.03, 4.75, 0.56, P(body, 12, TEXT, after=0), "m")
-    why_box(
-        s,
-        MARGIN,
-        5.95,
-        W - 2 * MARGIN,
-        1.0,
-        "Her durak ayrı süreç ve MQTT ile bağlı: biri çökerse diğerleri sürer; mesaj kaybolmaz (QoS 1), tekrar zararsız (idempotent kayıt).",
-        13,
-    )
-    return s
-
-
 def slide_model() -> Slide:
     s = frame(
         "6b",
@@ -675,7 +510,7 @@ def slide_model() -> Slide:
             "persistence (ŷ = PM2.5(t)), tek istasyon LightGBM, komşulu LightGBM",
             PURPLE,
         ),
-        ("Belirsizlik", "q10, q50 ve q90 kuantil modelleri (RQ4)", AMBER_DK),
+        ("Belirsizlik", "q10, q50 ve q90 kuantil modelleri", AMBER_DK),
     ]
     for i, (head, body, col) in enumerate(cards):
         y = 1.6 + i * 1.02
@@ -724,7 +559,7 @@ def slide_warning() -> Slide:
         ),
         (
             "Belirsizlik",
-            "q90 tabanlı uyarı duyarlılığı artırır, yanlış alarmı da artırır (RQ4); hedef kapsama {{nTargetCoverage}}",
+            "q90 tabanlı uyarı duyarlılığı artırır, yanlış alarmı da artırır; hedef kapsama {{nTargetCoverage}}",
         ),
     ]
     for i, (head, body) in enumerate(blocks):
@@ -740,123 +575,6 @@ def slide_warning() -> Slide:
         W - 2 * MARGIN,
         1.1,
         "δ payı, modelin tepeleri küçük tahmin etmesini telafi eder; yalnızca doğrulamada seçilir. Demoda uyarı gerçek haze'den {{nScnHazeLead}} saat önce çıkar.",
-        13,
-    )
-    return s
-
-
-def slide_demo_arch() -> Slide:
-    s = frame(
-        "7a", "Demo nasıl çalışıyor: tek komutla 7 süreç; veriyi MQTT taşır, pano API'den okur"
-    )
-    procs = [
-        ("1 · Broker", "Mosquitto; 6 rol, konu başına izin", INK2),
-        ("2 · Filo", "12 sanal cihaz, gerçek kaydı oynatır", BLUE),
-        ("3 · Edge", "5 kuralla veri kalitesi", TEAL_DK),
-        ("4 · Ingest", "SQLite'a idempotent kayıt", RED),
-        ("5 · Tahminci", "1/6/24 saat tahmin ve uyarı", PURPLE),
-        ("6 · API", "FastAPI; okuma serbest, komut anahtarlı", AMBER_DK),
-        ("7 · Pano", "Streamlit; yalnızca API'den okur", INK2),
-    ]
-    for i, (head, body, col) in enumerate(procs):
-        col_i, row_i = (i % 4, i // 4)
-        bw = (W - 2 * MARGIN - 3 * 0.2) / 4
-        x = MARGIN + col_i * (bw + 0.2)
-        y = 1.6 + row_i * 1.45
-        card(s, x, y, bw, 1.3)
-        chip(s, x + 0.15, y + 0.14, head, col, w=min(bw - 0.3, 0.3 + 0.115 * len(head)), h=0.32)
-        s.text(x + 0.15, y + 0.58, bw - 0.3, 0.68, P(body, 13, TEXT, after=0))
-    bx = MARGIN + 3 * ((W - 2 * MARGIN - 0.6) / 4 + 0.2)
-    bw = (W - 2 * MARGIN - 0.6) / 4
-    card(s, bx, 1.6 + 1.45, bw, 1.3, fill=AMBER_BG, line="F2D9A0")
-    s.text(
-        bx + 0.15,
-        1.6 + 1.45 + 0.12,
-        bw - 0.3,
-        1.1,
-        [
-            P("Başlatma", 12, AMBER_DK, True, after=2),
-            P(
-                "`fullbaslat.ps1`: ortamı kurar, veriyi ve modeli indirir, hepsini açar",
-                12,
-                TEXT,
-                after=0,
-            ),
-        ],
-    )
-    s.text(
-        MARGIN,
-        4.6,
-        W - 2 * MARGIN,
-        1.2,
-        [
-            P(
-                "**Veri:** Aralık 2016'dan test yılının sonuna kadar gerçek kayıt, saniyede bir saat hızıyla (3600×); sonunda başa sarar",
-                14,
-                bullet=True,
-            ),
-            P(
-                "**Isınma:** tahmin için geçmiş gerekir; yaklaşık 1 dakika sonra demo duraklar; Devam ya da Planlı akışı başlat düğmesi",
-                14,
-                bullet=True,
-            ),
-            P(
-                "**Pano:** 12 istasyon kartı (ölçüm, tahmin, uyarı rozeti), ağ görünümü, uyarılar, sistem sağlığı, Senaryo Kontrol",
-                14,
-                bullet=True,
-                after=0,
-            ),
-        ],
-    )
-    why_box(
-        s,
-        MARGIN,
-        5.85,
-        W - 2 * MARGIN,
-        1.1,
-        "Fiziksel sensörümüz yok ama gerçek haze kayıtları var: ölçümleri sanal cihazlarla aynı protokolle yeniden oynatırız. Süreçler ayrı olduğu için gerçek dağıtımdaki gibi davranır.",
-        13,
-    )
-    return s
-
-
-def slide_command() -> Slide:
-    s = frame(
-        "7b",
-        "Senaryo Kontrol: komut da MQTT'den geçer; cihaz uygular, ack ile yanıtlar",
-    )
-    flow(
-        s,
-        1.6,
-        1.5,
-        [
-            ("Pano", "düğme ya da form", INK2),
-            ("API", "`POST /control/...`; API anahtarı ister", AMBER_DK),
-            ("Broker", "`airq/cmd/...`; yalnızca `control` rolü yazar", TEAL_DK),
-            ("Cihaz / edge", "komutu uygular", BLUE),
-            ("Onay", "`airq/cmd/ack/...` ile yanıt, panoya döner", RED),
-        ],
-        12,
-    )
-    hdr = ["Ne yapılabilir", "Seçenekler"]
-    rows = [
-        [
-            "**Müdahale** (bir istasyon ya da hepsi)",
-            "sabitle, ekle, çarp, rampa, sensör hatası (sıçrama, takılma, kesinti), cihazı düşür, kayıtlı veriye dön",
-        ],
-        ["**Ağ bozulması**", "mesaj kaybı, gecikme, jitter, sıra bozma"],
-        ["**Edge filtresi**", "açık ya da kapalı: farkı aynı koşuda ölçer"],
-        ["**Hız**", "duraklat, devam, 3600× ya da 60× (gerçekçi)"],
-        ["**Hazır senaryolar**", "4 planlı akış + 3 ek; her birinin hipotezi önceden yazılı"],
-    ]
-    s.table(MARGIN, 3.3, [3.6, 8.53], [hdr, *rows], size=12)
-    why_box(
-        s,
-        MARGIN,
-        5.85,
-        W - 2 * MARGIN,
-        1.1,
-        "Kontrol yolu da IoT'nin kendi kanalı: ayrı bir yan kapı yok. Fiziksel sınır dışı değer reddedilir; denemek için “Hatalı girdi testi” açıkça işaretlenir.",
         13,
     )
     return s
@@ -1030,11 +748,8 @@ SECTIONS = {
     **dict.fromkeys(["10", "12", "13"], "5 · Ağ testleri ve sonuç"),
 }
 ORDER = [
-    # the short talk (15 slides): project, data, IoT, ML and its results, demo, network, result
+    # project, data, IoT, ML and its results, demo, network test, result (no backup slides)
     "1", "1a", "3a", "3b", "4", "6a-1", "6b", "6c", "6a-2", "8a", "9", "7", "10", "12", "13",
-    # backups, opened only when asked
-    "2", "3", "6", "5", "5a", "5b", "7a", "7b", "8", "10a", "11",
-    "B1", "B2", "B3", "B4", "B5", "B6", "B7",
 ]  # fmt: skip
 
 
@@ -1080,101 +795,10 @@ def build() -> list[Slide]:
         [
             ("{{nDataStations}}", "istasyon, sanal cihaz olarak"),
             ("{{nDataHours}}", "saatlik gerçek ölçüm (Pekin)"),
-            ("4", "araştırma sorusu"),
+            ("3", "tahmin ufku: 1, 6 ve 24 saat"),
         ]
     ):
         stat(s, 9.0, 1.15 + i * 1.95, 3.7, 1.7, v, lab, AMBER, 44, dark=True, lsize=16)
-    sl.append(s)
-
-    # 2 ----------------------------------------------------------- problem
-    s = frame("2", "PM2.5'i önceden bilmek, ölçümün ağdan sağlıklı gelmesine bağlıdır")
-    rows = [
-        (
-            "1",
-            BLUE,
-            "Düşük maliyetli sensör ağları",
-            "PM2.5 izlemesi giderek bu ağlara dayanıyor [R4][R1]",
-        ),
-        ("2", TEAL_DK, "Tahmin ve erken uyarı", "Maruziyeti azaltan kararlar için gerekli [R3]"),
-        (
-            "3",
-            RED,
-            "Hat bozulur",
-            "Sensörler kayar, takılır, sıçrar [R22][R21]; mesajlar kaybolur, gecikir, bir cihaz susar",
-        ),
-        (
-            "4",
-            PURPLE,
-            "Ölçülmeyen halka",
-            "Çoğu çalışma temiz, arşivlenmiş veride model karşılaştırır; ölçümü taşıyan IoT hattı ölçülmez",
-        ),
-    ]
-    for i, (n, col, head, body) in enumerate(rows):
-        y = 1.8 + i * 1.28
-        card(s, MARGIN, y, 7.5, 1.12)
-        s.rect(MARGIN + 0.22, y + 0.26, 0.6, 0.6, fill=col, oval=True)
-        s.text(MARGIN + 0.22, y + 0.26, 0.6, 0.6, P(n, 22, "FFFFFF", True, align="c", after=0), "m")
-        s.text(MARGIN + 1.05, y + 0.12, 6.3, 0.34, P(head, 18, INK, True, after=0))
-        s.text(MARGIN + 1.05, y + 0.48, 6.3, 0.6, P(body, 14, TEXT, after=0))
-    s.rect(8.5, 1.8, 4.23, 4.96, fill=INK, radius=0.12)
-    s.text(
-        8.85,
-        2.1,
-        3.55,
-        2.6,
-        P("Model iyi olsa bile hat bozulursa uyarı çalışır mı?", 30, "FFFFFF", True, after=0),
-        "t",
-    )
-    s.text(
-        8.85,
-        5.0,
-        3.55,
-        1.5,
-        P(
-            "Taramamızda bunu tahmin metrikleriyle aynı düzenekte ölçen bir hava kalitesi çalışması bulamadık.",
-            14,
-            ON_DARK_MUTED,
-            after=0,
-        ),
-    )
-    sl.append(s)
-
-    # 3 ----------------------------------------------------------- RQ and contributions
-    s = frame("3", "Dört soru, üç katkı: tahmini ve IoT hattını aynı düzenekte ölçtük")
-    rqs = [
-        (
-            "RQ1",
-            "Tahmin",
-            BLUE,
-            "Komşu istasyonlar 1, 6 ve 24 saatte tahmine ne kadar yardım eder?",
-        ),
-        ("RQ2", "Erken uyarı", TEAL_DK, "Uyarı ne kadar önceden ve ne doğrulukla çalışır?"),
-        (
-            "RQ3",
-            "Dayanıklılık",
-            RED,
-            "Kayıp, gecikme, kopan cihaz ve hatalı girdi tahmini ne kadar bozar? Edge filtresi ne kadar engeller?",
-        ),
-        ("RQ4", "Belirsizlik", PURPLE, "Tahmin aralıkları kalibre mi?"),
-    ]
-    for i, (tag, head, col, body) in enumerate(rqs):
-        x = MARGIN + (i % 2) * 3.95
-        y = 1.8 + (i // 2) * 2.5
-        card(s, x, y, 3.75, 2.3)
-        chip(s, x + 0.2, y + 0.2, tag, col)
-        s.text(x + 1.15, y + 0.2, 2.4, 0.32, P(head, 18, INK, True, after=0), "m")
-        s.text(x + 0.2, y + 0.7, 3.35, 1.5, P(body, 17, TEXT, after=0))
-    s.rect(8.65, 1.8, 4.08, 4.8, fill=INK, radius=0.12)
-    s.text(8.95, 2.0, 3.5, 0.4, P("Katkılar", 20, AMBER, True, after=0))
-    ks = [
-        ("K1", "Sızıntısız çok ufuklu tahmin ve komşu ablasyonu"),
-        ("K2", "Tahmin tabanlı erken uyarı ve öncül süre"),
-        ("K3", "Ağ ve veri kalitesinin tahmine etkisi"),
-    ]
-    for i, (k, body) in enumerate(ks):
-        y = 2.65 + i * 1.3
-        chip(s, 8.95, y, k, AMBER, INK, w=0.6)
-        s.text(9.75, y - 0.02, 2.8, 1.15, P(body, 16, "FFFFFF", after=0))
     sl.append(s)
 
     sl.append(slide_overview())
@@ -1223,132 +847,6 @@ def build() -> list[Slide]:
         2.15,
         "Fiziksel sensörümüz yok ama gerçek haze olayları var: gerçek kayıtlı ölçümleri sanal cihazlarla yeniden oynatıyoruz. Bu saha çalışması değil, iz sürümlü emülasyon.",
         14,
-    )
-    sl.append(s)
-
-    # 5 ----------------------------------------------------------- MQTT, QoS, edge
-    s = frame(
-        "5",
-        "QoS 1 ve idempotent kayıt: mesaj kaybolmaz, tekrar zararsız (ölçülen tekrar oranı {{nDupRateMax}})",
-    )
-    cards5 = [
-        (
-            "MQTT",
-            BLUE,
-            "Sensör için hafif yayın-abone protokolü; yayıncı ile abone birbirini tanımaz [R7]",
-        ),
-        ("QoS 1", TEAL_DK, "“En az bir kez” teslim: kayıpta mesaj gitmez, tekrar gelebilir"),
-        ("Idempotent kayıt", RED, "`(istasyon, ts)` anahtarı: aynı mesaj ikinci satır eklemez"),
-        (
-            "LWT + retained",
-            PURPLE,
-            "Cihaz çökerse broker `offline` duyurur; yeni abone son durumu görür",
-        ),
-    ]
-    for i, (head, col, body) in enumerate(cards5):
-        x = MARGIN + i * 3.06
-        card(s, x, 1.75, 2.9, 2.1)
-        chip(s, x + 0.18, 1.93, head, col, w=min(2.55, 0.35 + 0.105 * len(head)))
-        s.text(x + 0.18, 2.4, 2.55, 1.4, P(body, 15, TEXT, after=0))
-    card(s, MARGIN, 4.03, 8.9, 1.3)
-    s.text(MARGIN + 0.2, 4.1, 4, 0.3, P("Edge: 5 kural", 16, INK, True, after=0))
-    for i, lab in enumerate(
-        ["eksik değer", "aralık dışı", "ani sıçrama", "takılı kalma", "PM2.5 ≤ PM10"]
-    ):
-        chip(s, MARGIN + 0.2 + i * 1.7, 4.48, lab, INK2, w=1.58, h=0.34)
-    s.text(
-        MARGIN + 0.2,
-        4.95,
-        8.5,
-        0.28,
-        P("Filtre açıkken güvenilmez değer `null` olur [R21][R22]", 12, MUTED, after=0),
-    )
-    stat(s, 9.7, 4.03, 3.03, 1.3, "{{nDupRateMax}}", "ölçülen tekrar oranı", TEAL_DK, 32)
-    why_box(
-        s,
-        MARGIN,
-        5.5,
-        W - 2 * MARGIN,
-        1.35,
-        "QoS 0'da ağ kaybında mesaj sessizce gider ve tahmin eksik veriyle çalışır. QoS 1'in bedeli olan tekrar, kayıt anında zararsız: tüm koşularda tekrar oranı {{nDupRateMax}}.",
-        15,
-    )
-    sl.append(s)
-
-    sl.append(slide_topics())
-    sl.append(slide_journey())
-
-    # 6 ----------------------------------------------------------- data, leakage
-    s = frame(
-        "6",
-        "Verinin bölünmesi zaman sırasıyla: son {{nRowsTest}} satırlık test yılını model hiç görmez",
-    )
-    total_w = W - 2 * MARGIN
-    seg = [
-        (29, "Eğitim", "{{nTrainStart}} → {{nTrainEnd}}", BLUE),
-        (6, "Doğrulama", "{{nValStart}} → {{nValEnd}}", AMBER),
-        (12, "Test", "{{nTestStart}} → {{nTestEnd}}", TEAL_DK),
-    ]
-    x = MARGIN
-    for months, name, dates, col in seg:
-        w = total_w * months / 47
-        s.rect(x, 1.8, w - 0.04, 0.62, fill=col, radius=0.08)
-        s.text(
-            x,
-            1.8,
-            w - 0.04,
-            0.62,
-            P(name, 16, "FFFFFF" if col != AMBER else INK, True, align="c", after=0),
-            "m",
-        )
-        s.text(x, 2.47, w - 0.04, 0.28, P(dates, 12, MUTED, align="c", after=0))
-        x += w
-    s.text(
-        MARGIN,
-        2.95,
-        7.3,
-        2.6,
-        [
-            P(
-                "“R² = 0,99” şüphelidir: rastgele bölme ve tüm veride ölçekleme sızıntısı sonucu şişirir [R13][R17][R16]",
-                16,
-                bullet=True,
-            ),
-            P(
-                "Uydurma ve ölçekleme yalnızca eğitimde; model ve eşik seçimi yalnızca doğrulamada",
-                16,
-                bullet=True,
-            ),
-            P(
-                "Eksik doldurma yalnızca geçmişe bakar (en çok {{nFfillLimit}} saat); gelecekteki PM10 kullanılmaz",
-                16,
-                bullet=True,
-            ),
-            P("Önlemler birim testleriyle denetlenir", 16, bullet=True, after=0),
-        ],
-    )
-    stat(s, 8.35, 2.95, 2.1, 1.5, "{{nObservedTrain}}", "eğitimde ölçülmüş PM2.5", BLUE, 28)
-    stat(s, 10.63, 2.95, 2.1, 1.5, "{{nObservedTest}}", "testte ölçülmüş PM2.5", TEAL_DK, 28)
-    s.text(
-        8.35,
-        4.58,
-        4.38,
-        0.9,
-        P(
-            "Test dönemine yalnızca en sonda bakılır; önce bakılsaydı sonuç olduğundan iyi görünürdü.",
-            13,
-            MUTED,
-            after=0,
-        ),
-    )
-    why_box(
-        s,
-        MARGIN,
-        5.6,
-        W - 2 * MARGIN,
-        1.25,
-        "Gerçek sistem geleceği bilmez. Test dönemi her protokol için bir kez değerlendirildi; tek istisna makalede açıkça yazılı (yeniden üretilebilirlik düzeltmesi).",
-        15,
     )
     sl.append(s)
 
@@ -1431,9 +929,6 @@ def build() -> list[Slide]:
         size=tsize,
     )
     sl.append(s)
-
-    sl.append(slide_demo_arch())
-    sl.append(slide_command())
 
     # 9 ----------------------------------------------------------- live demo
     s = frame("7", "Canlı demo: tek komut, planlı akış yaklaşık 3 dakika")
@@ -1521,76 +1016,10 @@ def build() -> list[Slide]:
     )
     sl.append(s)
 
-    # 10 ---------------------------------------------------------- RQ1
-    s = frame(
-        "8",
-        "Komşu istasyonlar 1 ve 6 saatte RMSE'yi %{{nAblKelevenHOne}} ve %{{nAblKelevenHSix}} düşürür, 24 saatte işe yaramaz",
-        "RQ1",
-    )
-    figure(
-        s,
-        FIG / "rq1_horizon.png",
-        MARGIN,
-        1.95,
-        7.9,
-        3.45,
-        "RMSE ufuğa göre ve persistence'a göre kazanç",
-    )
-    card(s, MARGIN, 5.55, 7.9, 1.3, fill="FBE9DF", line="F0C9B3")
-    s.text(MARGIN + 0.2, 5.63, 7.5, 0.28, P("OLUMSUZ SONUÇ", 12, RED, True, after=0))
-    s.text(
-        MARGIN + 0.2,
-        5.93,
-        7.5,
-        0.9,
-        P(
-            "Aşırı olaylarda (> {{nExtPNinetyFive}} µg/m³) model düşük tahmin eder ve 24 saatte persistence'ın gerisinde kalır: RMSE {{nExtRmseMtwobHTwentyFour}} karşı {{nExtRmsePersistHTwentyFour}}.",
-            14,
-            after=0,
-        ),
-    )
-    s.text(
-        8.8,
-        1.95,
-        3.93,
-        0.3,
-        P("Persistence'a göre RMSE iyileşmesi (M2b)", 12, MUTED, True, after=0),
-    )
-    for i, (v, lab, col) in enumerate(
-        [
-            ("%{{nImprMtwobHOne}}", "1 sa", BLUE),
-            ("%{{nImprMtwobHSix}}", "6 sa", TEAL_DK),
-            ("%{{nImprMtwobHTwentyFour}}", "24 sa", RED),
-        ]
-    ):
-        stat(s, 8.8 + i * 1.34, 2.3, 1.25, 1.25, v, lab, col, 24)
-    s.text(
-        8.8,
-        3.7,
-        3.93,
-        0.8,
-        P(
-            "Görülmemiş istasyonda (LOSO) iyileşme %{{nLosoMeanHOne}}; istasyon eğitimdeyken %{{nLosoInSampleHOne}}: genelleme korunuyor.",
-            13,
-            after=0,
-        ),
-    )
-    why_box(
-        s,
-        8.8,
-        4.62,
-        3.93,
-        2.23,
-        "Kirlilik dalgası şehirde istasyondan istasyona yayılır. Bunu iddia etmedik, ablasyonla ölçtük: kısa ufukta anlamlı kazanç, 24 saatte yok.",
-        14,
-    )
-    sl.append(s)
-
     # 11 ---------------------------------------------------------- RQ2
     s = frame(
         "9",
         "Uyarı 1 ve 6 saatte işe yarar (F2 {{nWarnFtwoMtwobHOne}} ve {{nWarnFtwoMtwobHSix}}), 24 saatte persistence'ın gerisinde",
-        "RQ2",
     )
     figure(
         s,
@@ -1628,7 +1057,7 @@ def build() -> list[Slide]:
         3.93,
         1.1,
         P(
-            "Test yılında {{nEventsHundred}} aşım olayı ve {{nEventsHaze}} bölgesel haze epizodu; 24 saatte M2b {{nHazeCaughtMtwobHTwentyFour}}, persistence {{nHazeCaughtPersistHTwentyFour}} epizodu yakalar.",
+            "Test yılında {{nEventsHundred}} aşım olayı ve {{nEventsHaze}} bölgesel haze epizodu; 24 saatte LightGBM {{nHazeCaughtMtwobHTwentyFour}}, persistence {{nHazeCaughtPersistHTwentyFour}} epizodu yakalar.",
             13,
             after=0,
         ),
@@ -1648,7 +1077,6 @@ def build() -> list[Slide]:
     s = frame(
         "10",
         "%20 kayıpta 1 saatlik hata +{{nDmgTwenty}} µg/m³; edge filtresi hatalı girdinin zararının %{{nRobRecPersistHOne}} ve %{{nRobRecMtwobHOne}}'ini geri alır",
-        "RQ3",
     )
     figure(
         s,
@@ -1697,7 +1125,7 @@ def build() -> list[Slide]:
         3.89,
         1.2,
         "%{{nRobRecPersistHOne}} / %{{nRobRecMtwobHOne}}",
-        "edge filtresinin geri aldığı zarar (persistence / M2b)",
+        "edge filtresinin geri aldığı zarar (persistence / LightGBM)",
         TEAL_DK,
         26,
     )
@@ -1710,115 +1138,6 @@ def build() -> list[Slide]:
         "Ağ bozulması uygulama katmanında emüle edildi (kontrollü, tohumlu, tekrarlanabilir); tüm {{nRunsTotal}} koşu ayrı süreçlerle ve ayrı Mosquitto ile alındı.",
         14,
     )
-    sl.append(s)
-
-    # 13 ---------------------------------------------------------- measurement found a flaw
-    s = frame(
-        "10a",
-        "Ölçüm bir tasarım kusurunu buldu: çevrimdışı cihaz beklemesi {{nOffLatOneBefore}} s'den {{nOffLatOneAfter}} s'ye indi",
-        "K3",
-    )
-    stat(
-        s,
-        MARGIN,
-        1.95,
-        3.6,
-        1.9,
-        "{{nOffLatOneBefore}} s",
-        "ÖNCE: kalıcı çevrimdışı cihaz her saat boşa bekletiyordu",
-        RED,
-        48,
-    )
-    s.text(4.35, 2.5, 0.8, 0.8, P("→", 44, MUTED, True, align="c", after=0), "m")
-    stat(
-        s,
-        5.3,
-        1.95,
-        3.6,
-        1.9,
-        "{{nOffLatOneAfter}} s",
-        "SONRA: retained `offline` görülünce bekleme biter",
-        TEAL_DK,
-        48,
-    )
-    card(s, 9.2, 1.95, 3.53, 1.9)
-    s.text(
-        9.4,
-        2.07,
-        3.15,
-        1.7,
-        [
-            P(
-                "**Neden:** tahmin servisi eksik bir istasyonu {{nWaitMs}} ms bekliyordu",
-                13,
-                after=4,
-            ),
-            P("Tam ağda gecikme {{nOffLatFullAfter}} s: değişmedi", 13, after=0),
-        ],
-    )
-    rows13 = [
-        (
-            "Düzeltme",
-            "Servis retained `offline` durumunu görünce kısa bir ek süreden sonra beklemeyi bırakır; hiçbir koşu geride kalmadı.",
-        ),
-        ("Sınır", "Düzeltme mesaj kaybında yardımcı olmaz: kaybolan mesaj hiçbir şey duyurmaz."),
-    ]
-    for i, (head, body) in enumerate(rows13):
-        y = 4.05 + i * 0.85
-        card(s, MARGIN, y, 12.13, 0.72)
-        s.text(MARGIN + 0.2, y, 1.4, 0.72, P(head, 15, INK, True, after=0), "m")
-        s.text(MARGIN + 1.7, y, 10.2, 0.72, P(body, 14, TEXT, after=0), "m")
-    why_box(
-        s,
-        MARGIN,
-        5.85,
-        W - 2 * MARGIN,
-        1.0,
-        "Sistemi ağ koşullarıyla birlikte ölçmeden bu kusur görünmezdi: bu çalışmanın K3 katkısının somut örneği.",
-        15,
-    )
-    sl.append(s)
-
-    # 14 ---------------------------------------------------------- limitations
-    s = frame(
-        "11", "Sınırlamalar: emülasyon, referans veri, sentetik hata, tek şehir, şifresiz trafik"
-    )
-    lims = [
-        (
-            "İz sürümlü emülasyon",
-            "Saha çalışması değil; ağ bozulması uygulama katmanında, tek makinede emüle edildi.",
-            BLUE,
-        ),
-        (
-            "Referans veri",
-            "Referans istasyon verisi kullandık; düşük maliyetli sensör verisi değil.",
-            TEAL_DK,
-        ),
-        ("Sentetik hata", "Hatalı girdi sentetik; hata tespiti başarısı iddia edilmiyor.", RED),
-        (
-            "Tek şehir, tek test yılı",
-            "Pekin, {{nDataStations}} istasyon; başka şehre genelleme ölçülmedi.",
-            PURPLE,
-        ),
-        (
-            "Güvenlik",
-            "MQTT ve API giriş ister (bileşen rolleri); trafik şifresiz, cihazlar tek rolde; gerçek dağıtım TLS ister.",
-            AMBER_DK,
-        ),
-        (
-            "Küçük örneklem",
-            "Canlı senaryolar birer kez, eşleştirilmiş koşular {{nAbSpikeWindows}} pencere: istatistik değil, gösterim.",
-            INK2,
-        ),
-    ]
-    for i, (head, body, col) in enumerate(lims):
-        x = MARGIN + (i % 3) * 4.1
-        y = 1.85 + (i // 3) * 2.55
-        card(s, x, y, 3.93, 2.35)
-        s.rect(x + 0.22, y + 0.22, 0.42, 0.42, fill=col, oval=True)
-        s.text(x + 0.22, y + 0.22, 0.42, 0.42, P("!", 18, "FFFFFF", True, align="c", after=0), "m")
-        s.text(x + 0.8, y + 0.2, 3.0, 0.5, P(head, 17, INK, True, after=0), "m")
-        s.text(x + 0.22, y + 0.9, 3.5, 1.35, P(body, 17, TEXT, after=0))
     sl.append(s)
 
     # 15 ---------------------------------------------------------- conclusion
@@ -1876,367 +1195,7 @@ def build() -> list[Slide]:
     s = Slide("13", dark=True)
     s.text(0.8, 2.2, 8, 1.3, P("Sorular", 54, "FFFFFF", True, after=0), name="title")
     s.text(0.8, 3.6, 7.2, 0.5, P("Teşekkürler", 22, AMBER, True, after=0))
-    s.rect(8.6, 1.3, 4.13, 5.0, fill=INK2, radius=0.12)
-    s.text(8.85, 1.5, 3.6, 0.4, P("Yedek slaytlar", 18, AMBER, True, after=0))
-
-    def pages(first: str, last: str) -> str:
-        return f"{ORDER.index(first) + 1}-{ORDER.index(last) + 1}"
-
-    s.text(
-        8.85,
-        2.05,
-        3.65,
-        4.1,
-        [
-            P(t, 13, "FFFFFF", after=5)
-            for t in [
-                f"{pages('2', '3')} · Problem ve sorular",
-                f"{ORDER.index('6') + 1} · Veri bölme",
-                f"{pages('5', '5b')} · MQTT ayrıntıları",
-                f"{pages('7a', '7b')} · Demo nasıl çalışıyor",
-                f"{pages('8', '11')} · Komşular, kusur, sınırlar",
-                "B1 · Hiperparametreler",
-                "B2 · Aşırı olaylar",
-                "B3 · LOSO",
-                "B4 · RQ4 belirsizlik",
-                "B5 · Literatür",
-                "B6 · Senaryo Kontrol",
-                "B7 · Güvenlik",
-            ]
-        ],
-    )
     s.text(0.8, 6.6, 7, 0.3, P("github.com/furkantopcuu/airq-iot", 14, ON_DARK_MUTED, after=0))
-    sl.append(s)
-
-    # ---------------------------------------------------------- backups
-    s = frame(
-        "B1",
-        "Hiperparametreler: {{nOptunaTrials}} Optuna denemesi yeterli (10. ile 20. deneme arası ortalama kazanç %{{nTuneGainTenTwenty}})",
-        "Yedek B1",
-    )
-    stat(s, MARGIN, 1.95, 3.9, 1.7, "{{nOptunaTrials}}", "deneme: Optuna (TPE) bütçesi", BLUE, 44)
-    stat(
-        s,
-        MARGIN + 4.12,
-        1.95,
-        3.9,
-        1.7,
-        "%{{nTuneGainTenTwenty}}",
-        "10. ile 20. deneme arası ortalama kazanç",
-        TEAL_DK,
-        44,
-    )
-    stat(
-        s,
-        MARGIN + 8.24,
-        1.95,
-        3.89,
-        1.7,
-        "yalnızca doğrulama",
-        "seçim doğrulamada; test'e bakılmadı",
-        AMBER_DK,
-        26,
-    )
-    s.text(
-        MARGIN,
-        4.0,
-        12.1,
-        1.6,
-        [
-            P(
-                "Tablolar: `reports/tables/rq1_tuning.csv`, `reports/tables/rq1_tuning_convergence.csv`",
-                17,
-                bullet=True,
-            ),
-            P(
-                "20 deneme sonrası ek kazanç küçük: daha fazla deneme maliyeti haklı çıkarmaz",
-                17,
-                bullet=True,
-                after=0,
-            ),
-        ],
-    )
-    sl.append(s)
-
-    s = frame(
-        "B2",
-        "Aşırı olay tablosu: hedef > {{nExtPNinetyFive}} µg/m³ iken model düşük tahmin eder",
-        "Yedek B2",
-    )
-    stat(
-        s,
-        MARGIN,
-        1.95,
-        3.9,
-        1.7,
-        "{{nExtRmseMtwobHTwentyFour}}",
-        "M2b RMSE, 24 saat, aşırı olaylar",
-        RED,
-        44,
-    )
-    stat(
-        s,
-        MARGIN + 4.12,
-        1.95,
-        3.9,
-        1.7,
-        "{{nExtRmsePersistHTwentyFour}}",
-        "persistence RMSE, aynı olaylar",
-        TEAL_DK,
-        44,
-    )
-    stat(
-        s,
-        MARGIN + 8.24,
-        1.95,
-        3.89,
-        1.7,
-        "{{nExtBiasMtwobHTwentyFour}} µg/m³",
-        "ortalama hata (gerçek eksi tahmin): düşük tahmin",
-        BLUE,
-        32,
-    )
-    s.text(
-        MARGIN,
-        4.0,
-        12.1,
-        2.4,
-        [
-            P(
-                "Karesel hata amacı ortalamaya çeker; eğitimde aşırı değerler azdır. Nedenini ayrıca izole etmedik.",
-                17,
-                bullet=True,
-            ),
-            P(
-                "Hafifletme: q90 tabanlı uyarı recall'u {{nQwRecMtwobHTwentyFour}}'den {{nQwRecQnineHTwentyFour}}'e çıkarır; bedeli yanlış alarm.",
-                17,
-                bullet=True,
-            ),
-            P("Tablo: `paper/tables/rq1_extreme.md`", 17, bullet=True, after=0),
-        ],
-    )
-    sl.append(s)
-
-    s = frame(
-        "B3",
-        "LOSO: model {{nLosoStations}} istasyonun {{nLosoBetterHOne}} / {{nLosoBetterHSix}} / {{nLosoBetterHTwentyFour}}'inde görülmeden de persistence'ı geçer (1/6/24 sa)",
-        "Yedek B3",
-    )
-    figure(
-        s,
-        FIG / "rq1_ablation_loso.png",
-        MARGIN,
-        1.95,
-        8.2,
-        3.5,
-        "Komşu ablasyonu ve LOSO sonuçları",
-    )
-    stat(
-        s,
-        9.1,
-        1.95,
-        3.63,
-        1.6,
-        "%{{nLosoMeanHOne}}",
-        "görülmemiş istasyonda 1 saatlik iyileşme",
-        BLUE,
-        34,
-    )
-    stat(s, 9.1, 3.75, 3.63, 1.6, "%{{nLosoInSampleHOne}}", "istasyon eğitimdeyken", TEAL_DK, 34)
-    s.text(
-        MARGIN,
-        5.7,
-        12.1,
-        0.8,
-        P(
-            "Leave-one-station-out: bir istasyon eğitimden çıkarılır, o istasyonda test edilir. Tablo: `paper/tables/rq1_loso.md`",
-            14,
-            after=0,
-        ),
-    )
-    sl.append(s)
-
-    s = frame(
-        "B4",
-        "RQ4: ham aralık kapsaması {{nCovRawHOne}}, kalibre {{nCovCalHOne}} (1 sa); aşırı hedeflerde 24 saatte yalnızca {{nCovExtCalHTwentyFour}}",
-        "Yedek B4",
-    )
-    figure(s, FIG / "rq4_uncertainty.png", MARGIN, 1.95, 8.2, 3.5, "Tahmin aralıklarının kapsaması")
-    stat(
-        s,
-        9.1,
-        1.95,
-        3.63,
-        1.6,
-        "{{nCovRawHOne}} → {{nCovCalHOne}}",
-        "ham → kalibre kapsama (1 saat; hedef 0.80)",
-        BLUE,
-        28,
-    )
-    stat(
-        s,
-        9.1,
-        3.75,
-        3.63,
-        1.6,
-        "{{nCovExtCalHTwentyFour}}",
-        "aşırı hedeflerde kalibre kapsama (24 saat)",
-        RED,
-        34,
-    )
-    s.text(
-        MARGIN,
-        5.7,
-        12.1,
-        0.8,
-        P(
-            "Aralıklar ortalama durumda kalibre edilebilir; aşırı olaylarda güvenilmez. Tablo: `paper/tables/rq4_coverage.md`",
-            14,
-            after=0,
-        ),
-    )
-    sl.append(s)
-
-    s = frame(
-        "B5",
-        "Literatür karşılaştırması: ağ ve veri kalitesi etkisini tahminle birlikte ölçen çalışma bulamadık (taramamızda)",
-        "Yedek B5",
-    )
-    s.table(
-        MARGIN,
-        1.95,
-        [1.0, 3.5, 2.4, 2.3, 2.93],
-        [
-            ["Çalışma", "Mimari / protokol", "Yöntem", "Görev", "Ağ / veri kalitesi → tahmin"],
-            ["[R5]", "Kenar-IoT, EC sensör", "Kenarda işleme", "İzleme", "Yok"],
-            ["[R6]", "RPi4 kenar, MQTT", "Kenarda ML", "AQI tahmini", "Yok"],
-            ["[R18]", "MQTT, kenar broker, InfluxDB/Grafana", "İzleme", "İzleme", "Yok"],
-            ["[R13]", "—", "Ridge/EN/XGB, persistence", "0/1/6/24 sa", "Yok"],
-            ["[R14]", "—", "RF/XGB/LGBM/CatBoost", "1/6/24 sa", "Yok"],
-            [
-                "**Bu çalışma**",
-                "Sanal cihaz, MQTT QoS 1/LWT, edge, FastAPI",
-                "LightGBM, erken uyarı",
-                "1/6/24 sa + uyarı",
-                "**Var (RQ3)**",
-            ],
-        ],
-        size=15,
-    )
-    s.text(
-        MARGIN,
-        6.35,
-        12.1,
-        0.5,
-        P(
-            "Çalışmaların bildirdiği özelliklere göre; tam tablo makalede (Tablo I).",
-            12,
-            MUTED,
-            italic=True,
-            after=0,
-        ),
-    )
-    sl.append(s)
-
-    s = frame(
-        "B6",
-        "Senaryo Kontrol: {{nScnConfirmed}} / {{nScnTotal}} hipotez doğrulandı, {{nScnRefuted}} çürütüldü",
-        "Yedek B6",
-    )
-    figure(s, FIG / "scenarios_ab.png", MARGIN, 1.95, 6.0, 2.6, "Senaryo A/B sonuçları")
-    figure(
-        s, FIG / "scenarios_edge.png", MARGIN + 6.13, 1.95, 6.0, 2.6, "Edge filtresi senaryoları"
-    )
-    stat(
-        s,
-        MARGIN,
-        4.75,
-        3.9,
-        1.3,
-        "{{nScnConfirmed}} / {{nScnTotal}}",
-        "hipotez doğrulandı",
-        TEAL_DK,
-        34,
-    )
-    stat(
-        s,
-        MARGIN + 4.12,
-        4.75,
-        3.9,
-        1.3,
-        "{{nScnRefuted}}",
-        "hipotez çürütüldü ve olduğu gibi raporlandı",
-        RED,
-        34,
-    )
-    s.text(
-        MARGIN + 8.3,
-        4.8,
-        3.8,
-        1.3,
-        P(
-            "Her senaryonun hipotezi çalıştırmadan önce yazıldı. Tablo: `paper/tables/scenarios.md`",
-            13,
-            after=0,
-        ),
-    )
-    sl.append(s)
-
-    s = frame(
-        "B7",
-        "Güvenlik: iki denetimde açıklar düzeltildi, MQTT ve API artık giriş istiyor",
-        "Yedek B7",
-    )
-    two = [
-        (
-            "İlk tarama",
-            BLUE,
-            [
-                "Panoda HTML enjeksiyonu: kaçışlama eklendi",
-                "Pano ağa açıktı: yalnızca yerel makineye açıldı",
-                "API'de Host/Origin denetimi yoktu: eklendi",
-            ],
-        ),
-        (
-            "İkinci denetim: canlı saldırı testi",
-            RED,
-            [
-                "Tek mesaj veri girişini durduruyordu: her mesaj ayrı hata korumasında, alanlar sınırlı",
-                "Yabancı site panoyu sürebiliyordu (CORS kapalıydı): açıldı",
-                "İstasyon adı doğrulanmıyordu: katı alfabe, panoda düz yazı",
-                "İstek boyutu sınırsızdı: 64 KB sınır, eşzamanlı çağrı sınırı",
-            ],
-        ),
-    ]
-    for i, (head, col, items) in enumerate(two):
-        x = MARGIN + i * 6.2
-        card(s, x, 1.95, 5.93, 3.3)
-        chip(s, x + 0.2, 2.15, head, col, w=min(5.5, 0.4 + 0.1 * len(head)))
-        s.text(x + 0.2, 2.7, 5.55, 2.5, [P(t, 15, bullet=True) for t in items])
-    s.text(
-        MARGIN,
-        5.5,
-        12.1,
-        1.2,
-        [
-            P(
-                "Her bulgu canlıda yeniden üretildi, düzeltildi, saldırı tekrarlandı; testle korunuyor (`test_security_hardening.py`)",
-                15,
-                bullet=True,
-            ),
-            P(
-                "Erişim denetimi: 6 rol, rol başına konu listesi (komutu yalnızca kontrol API'si gönderir), API'de Bearer anahtarı (`test_mqtt_auth.py`)",
-                15,
-                bullet=True,
-            ),
-            P(
-                "Kalan sınır: trafik şifresiz (yalnızca yerel), 12 cihaz tek rolü paylaşır; gerçekte TLS ve cihaz başına kimlik gerekir (`SECURITY.md`)",
-                15,
-                bullet=True,
-                after=0,
-            ),
-        ],
-    )
     sl.append(s)
 
     by_key = {s.key: s for s in sl}
@@ -2253,7 +1212,7 @@ def load_notes() -> dict[str, str]:
     for part in re.split(r"^## ", text, flags=re.M)[1:]:
         head, _, body = part.partition("\n")
         m = re.match(r"(\w+a?)\.", head)
-        key = m.group(1) if m else ("backups" if head.startswith("Yedek") else head)
+        key = m.group(1) if m else head
         out[key] = (head + "\n" + body).strip()
     return out
 
@@ -2263,7 +1222,7 @@ def attach(slides: list[Slide]) -> None:
     alias = {"6a-1": "6a", "6a-2": "6a"}
     for s in slides:
         key = alias.get(s.key, s.key)
-        s.notes = notes.get(key, notes["backups"] if s.key.startswith("B") else "")
+        s.notes = notes.get(key, "")
         if not s.notes:
             s.problems.append(f"{s.key}: no speaker notes")
 

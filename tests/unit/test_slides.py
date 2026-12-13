@@ -17,22 +17,8 @@ from scripts import make_slides  # noqa: E402
 
 # slides whose title is a finding sentence with a number from the results (TALIMAT 12.1: "one message per
 # slide, the title is a finding and the number in it comes from the real result")
-FINDING_SLIDES = (
-    "4.",
-    "5.",
-    "6.",
-    "8.",
-    "9.",
-    "10.",
-    "10a.",
-    "12.",
-    "B1.",
-    "B2.",
-    "B3.",
-    "B4.",
-    "B6.",
-)
-TECHNICAL_SLIDES = ("4.", "5.", "6.", "8.", "9.", "10.", "10a.")  # each carries a "Neden?" box
+FINDING_SLIDES = ("4.", "8a.", "9.", "10.", "12.")
+TECHNICAL_SLIDES = ("4.", "9.", "10.")  # each carries a "Neden?" box
 
 
 @pytest.fixture(scope="module")
@@ -72,24 +58,9 @@ def test_an_unknown_placeholder_is_an_error(tmp_path, monkeypatch):
 
 def test_the_deck_has_the_skeleton_of_talimat_12_1(outline):
     keys = list(slides(outline))
-    for needed in (
-        "1.",
-        "2.",
-        "3.",
-        "4.",
-        "5.",
-        "6.",
-        "6a.",
-        "7.",
-        "8.",
-        "9.",
-        "10.",
-        "11.",
-        "12.",
-        "13.",
-    ):
-        assert needed in keys, needed
-    assert any(k.startswith("B") for k in keys)  # backup slides
+    assert keys == [
+        "1.", "1a.", "3a.", "3b.", "4.", "6a.", "6b.", "6c.", "8a.", "9.", "7.", "10.", "12.", "13.",
+    ]  # fmt: skip
 
 
 def test_finding_slides_have_a_number_in_the_title(outline):
@@ -124,8 +95,7 @@ def test_every_referenced_figure_and_table_exists(outline):
 def test_the_notes_cover_every_main_slide():
     notes = (ROOT / "slides" / "notes.md").read_text(encoding="utf-8")
     heads = re.findall(r"^## (\d+[a-c]?)\.", notes, flags=re.M)
-    for n in ("1", "1a", "2", "3", "3a", "3b", "8a", "4", "5", "5a", "5b", "6", "6b", "6c", "6a", "7a", "7b", "7", "8", "9",
-              "10", "10a", "11", "12", "13"):  # fmt: skip
+    for n in ("1", "1a", "3a", "3b", "4", "6a", "6b", "6c", "8a", "9", "7", "10", "12", "13"):
         assert n in heads, n
 
 
